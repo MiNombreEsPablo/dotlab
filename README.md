@@ -65,6 +65,7 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
 - **Save and share:** *Save* writes the label as a normal 1-bit **PNG** with the whole design stored inside it. Any
   image viewer or editor opens it as a picture; Dotlab opens it again for editing (*Open label*, or drop it on the
   page). *Copy image* puts the label on the clipboard, at printed size or enlarged 4×.
+- **Installable:** *Help → Install app…* (or your browser's Install / Add to Home screen) gives Dotlab its own icon and a window without the browser bar. It is the same page, so it still updates itself and still works offline; installing is optional.
 - Looks: Y2K candy plastic in blue or pink, pastel Vaporwave, gunmetal with LCD-green text, a four-shade olive "handheld" look, or a plain, light
   look that ignores your OS theme.
 
@@ -94,6 +95,7 @@ work to build and to keep working).
 
 **Next**
 - [ ] `research` Check Print from Chrome/Edge on real Windows and macOS machines, and fix what turns up. Testers wanted.
+- [ ] `polish` Try *Help → Install app…* on real devices (Chrome desktop, Android) and fix what turns up
 - [ ] `useful` Open Recent (the page already remembers the label you were on, minus its picture)
 - [x] `fun` More stickers (79, in themed groups), and every element a movable, resizable layer
 - [ ] `fun` Poster mode: split one large image across several stickers, with alignment marks
@@ -102,6 +104,7 @@ work to build and to keep working).
 - [ ] `useful` `big` Batch-print from a CSV (`{column}` placeholders in the text and QR fields)
 - [ ] `useful` `big` Undo/redo for the whole label (the Doodle tab has its own), then an album: recent and saved labels as a thumbnail gallery
 - [ ] `polish` Presets (kept in the browser) and label files overlap: merge them or make the difference obvious
+- [ ] `infra` `big` A Play Store listing as a Trusted Web Activity, for discovery. Needs the app on its own origin root (a custom domain, e.g. a subdomain, instead of `/dotlab/` on github.io), a Digital Asset Links file, and a Play closed test first
 - [ ] `fun` More themes: Win95/98 grey, and user-defined colour themes
 - [ ] `useful` Zoomable preview with a ruler/grid overlay
 - [ ] `fun` `big` Webcam capture: take a photo and print it (`getUserMedia`)
@@ -109,9 +112,10 @@ work to build and to keep working).
 - [ ] `polish` A keyboard-shortcuts window (Ctrl+?)
 
 **Needs hardware or research first**
-- [ ] `research` Other label sizes and continuous paper: a plain roll prints, but the printer then shows "Label error" and ignores further jobs until restarted (see AGENTS.md); the vendor driver resets tear/peel/cutter and offset on every job, which we don't (`docs/vendor-driver.md`); untested, held until there is a spare roll to try it on
+- [ ] `research` Other label sizes and continuous paper: a plain roll prints, but the printer then shows "Label error" and ignores further jobs until restarted (see AGENTS.md); the vendor driver resets tear/peel/cutter and offset on every job, which we don't (`docs/vendor-driver.md`); untested, held until there is a spare roll to try it on; next probe: the full vendor header (`SET RIBBON OFF`, `SET TEAR/PEEL/CUTTER`) on sticker paper first, then on the roll
 - [ ] `research` Printing from iOS through a Web Bluetooth browser such as Bluefy
 - [ ] `research` Check Bluetooth serial on Windows and macOS Chrome (Web Bluetooth should work there too)
+- [ ] `research` `fun` A "cat printer" (GB01, MX-series and similar 58 mm sticker printers) as a second printer: about the same 384 dots across, a documented protocol, and the same audience
 - [ ] `research` Other cheap Bluetooth thermal printers (the page's printer code is mostly TSPL plus a few UUIDs)
 
 ## Licence
