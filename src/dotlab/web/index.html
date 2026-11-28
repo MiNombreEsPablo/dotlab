@@ -12,6 +12,9 @@
 <script>
   /* remember Pyodide, the fonts and the engine between visits (sw.js): fast repeat visits, and it works offline */
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  /* Chrome offers "Install app" once and early: keep the offer for the Help menu */
+  addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); window.dotlabInstall = event; });
+  addEventListener("appinstalled", () => { window.dotlabInstall = null; });
 </script>
 <link rel="stylesheet" href="style.css">
 <script>

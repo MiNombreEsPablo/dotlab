@@ -363,6 +363,18 @@ async function main() {
     status("New label.");
   }
 
+  async function installApp() {
+    const offer = window.dotlabInstall;
+    if (!offer) { // no one-click offer (iOS, Firefox, or already offered and dismissed): say where the browser keeps it
+      status("To install: Chrome/Edge menu → Install app (or Add to Home screen); on iPhone, Share → Add to Home Screen.");
+      return;
+    }
+    window.dotlabInstall = null; // an offer can be used once
+    offer.prompt();
+    const { outcome } = await offer.userChoice;
+    status(outcome === "accepted" ? "Installing…" : "Not installed.");
+  }
+
   // the menu bar: every item calls an action the buttons already use
   function showAbout() {
     const app = options.app;
@@ -402,6 +414,7 @@ async function main() {
     ] },
     { label: "Help", items: [
       { label: `About ${options.app.name}…`, run: showAbout },
+      { label: "Install app…", run: installApp, enabled: () => !matchMedia("(display-mode: standalone)").matches },
       { label: "Report an issue…", run: () => openLink(options.app.issues_url) },
     ] },
   ]);

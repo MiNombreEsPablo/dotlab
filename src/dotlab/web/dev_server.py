@@ -25,7 +25,7 @@ FONTS = PACKAGE / "fonts"
 ENGINE_MODULES = ["__init__.py", "spec.py", "render.py", "imaging.py", "doodle.py", "stickers.py", "layers.py", "sticker_tiles.py", "fonts.py",
                   "protocol.py", "bluetooth.py", "form.py", "composition.py", "presets.py", "about.py", "api.py"]
 ASSETS = PACKAGE / "assets"
-SITE_ASSETS = ["icon-mark.svg", "favicon-16.png", "favicon-32.png", "icon-192.png", "icon-512.png"]  # what the page uses (the banner's mark, the favicon, the install icons)
+SITE_ASSETS = ["icon-mark.svg", "favicon-16.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]  # what the page uses (the banner's mark, the favicon, the install icons)
 PYODIDE = "314.0.7"
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/x-python", ".py")
