@@ -57,7 +57,8 @@ we do (same mode, same bit sense). Differences worth knowing:
 - Things the vendor sends and we don't: `REFERENCE 0,0`, `OFFSET 0.0 mm`, `SET RIBBON OFF`, `SET TEAR ON` (the PPD
   default post-action is TearOff), `SET PEEL OFF`, `SET CUTTER OFF`, and a `SPEED` line. These are the first suspects
   for the continuous-paper "Label error" noted in AGENTS.md: our probes sent `SIZE` + `GAP 0` and nothing else, so the
-  firmware may have been left in a tear/peel/cutter state the vendor resets on every job.
+  firmware may have been left in a tear/peel/cutter state the vendor resets on every job. (The phone app's captured job
+  sends only `SET TEAR ON` and `SET PEEL OFF` of these: see `docs/vendor-app.md`.)
 - `SIZE` and `GAP` use a space after the comma and `GAP 0, 0` has no units (zero either way).
 
 ## Not worth chasing
