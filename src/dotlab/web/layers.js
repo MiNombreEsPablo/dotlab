@@ -2,15 +2,15 @@
 // stickers), one inspector for whichever is selected, and the selection box over the preview (drag to move, the corner
 // handle resizes, arrows nudge, Delete removes). The Paper (background, border, bars) is the last entry of the list and is
 // edited in the same inspector. The controls of each layer type come from api.options()["form"]["layer_fields"].
-//   createLayersWidget(options, { image(field, notify) -> control, fonts(select) -> destroy, say(text, isError), paper() -> the label's
-//   border, border_style and bars }) ->
-//     { make(field, notify) -> control, overlay, setPaper(rows), setActive(on), usePicture(path, name, replace) -> bool,
-//       syncPaper() (after the label was written), paperChanged() (the border or bars changed: layers that fill the old
+//   createLayersWidget(options, { image(field, notify) -> control, choosePicture(camera), fonts(select) -> destroy,
+//   say(text, isError), paper() -> the label's border, border_style and bars }) ->
+//     { make(field, notify) -> control, overlay, setPaper(rows), setActive(on), usePicture(path, name, replace, size) -> bool,
+//       syncPaper() (after the label was written), keepSelection() (the next label written keeps the selected layer), paperChanged() (the border or bars changed: layers that fill the old
 //       usable area follow it) }
 // The control's value is the label's `layers` text: JSON, bottom to top, only what differs from the defaults (see layers.py).
 
 import { makeControl, valueOf, startValueOf, layoutFields } from "./form.js";
-import { friendlyName } from "./image.js";
+import { friendlyName, CAN_CAPTURE } from "./image.js";
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -45,6 +45,25 @@ export function withoutPictures(text) {
   }
 }
 
+// The picture paths the layers use, each once, and the layers with every picture path replaced by change(path).
+export function picturePaths(text) {
+  try {
+    const list = JSON.parse(text || "[]");
+    return Array.isArray(list) ? [...new Set(list.filter((l) => l && l.path).map((l) => l.path))] : [];
+  } catch (_) {
+    return [];
+  }
+}
+export function mapPictures(text, change) {
+  try {
+    const list = JSON.parse(text || "[]");
+    for (const l of list) if (l && l.path) l.path = change(l.path);
+    return JSON.stringify(list);
+  } catch (_) {
+    return text;
+  }
+}
+
 export function createLayersWidget(options, hooks) {
   const { types, max, min_box: minBox, defaults } = options.layers;
   const { width: W, sticker_height: SH, margin: MARGIN } = options.geometry;
@@ -54,6 +73,7 @@ export function createLayersWidget(options, hooks) {
 
   let items = []; // bottom to top; each has every property of its type (defaults filled in)
   let selected = NONE;
+  let keepNext = false; // the next label written keeps the selection (an undo), instead of selecting the top layer
   let notifyForm = () => {};
   let paperRows = [];
   let active = false;
@@ -122,8 +142,49 @@ export function createLayersWidget(options, hooks) {
       item.hidden = !shown.checked;
       emitLight();
     });
-    return el("li", { className: "layer" }, shown, rowButton(index, KINDS[item.t], nameOf(item)));
+    const grip = el("span", { className: "layer-grip", title: "Drag up or down to put this layer above or below others" }, "⠿");
+    grip.setAttribute("aria-hidden", "true"); // (the keyboard has Forward and Back in the inspector)
+    grip.addEventListener("pointerdown", (event) => startReorder(event, index));
+    return el("li", { className: "layer" }, grip, shown, rowButton(index, KINDS[item.t], nameOf(item)));
   }
+
+  // dragging a row's grip restacks the layers: a line shows where it will land; the list is top layer first
+  let reorder = null;
+  function startReorder(event, index) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const li = event.currentTarget.parentElement;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) { /* a synthetic event */ }
+    reorder = { index, li, slot: null };
+    li.classList.add("dragging");
+  }
+  function reorderSlot(clientY) { // where among the other rows (0 = the top) the dragged one would go
+    const rows = [...list.querySelectorAll("li.layer:not(.paper-entry)")].filter((li) => li !== reorder.li);
+    const slot = rows.filter((li) => { const r = li.getBoundingClientRect(); return clientY > r.top + r.height / 2; }).length;
+    return { rows, slot };
+  }
+  list.addEventListener("pointermove", (event) => {
+    if (!reorder) return;
+    const { rows, slot } = reorderSlot(event.clientY);
+    reorder.slot = slot;
+    for (const li of rows) li.classList.remove("drop-above", "drop-below");
+    if (slot < rows.length) rows[slot].classList.add("drop-above");
+    else if (rows.length) rows[rows.length - 1].classList.add("drop-below");
+  });
+  const endReorder = (event) => {
+    if (!reorder) return;
+    const { index, slot } = reorder;
+    reorder = null;
+    if (event.type === "pointercancel" || slot === null) return renderList();
+    const to = items.length - 1 - slot; // (the list shows the top layer first)
+    if (to === index) return renderList();
+    const [moved] = items.splice(index, 1);
+    items.splice(to, 0, moved);
+    notifyForm();
+    select(to);
+  };
+  list.addEventListener("pointerup", endReorder);
+  list.addEventListener("pointercancel", endReorder);
 
   function select(index) {
     selected = index;
@@ -154,12 +215,17 @@ export function createLayersWidget(options, hooks) {
   }
 
   const addButtons = [];
-  for (const type of types) {
-    const button = el("button", { type: "button", className: "gel" }, `+ ${KINDS[type]}`);
-    button.title = `Add a ${KINDS[type].toLowerCase()} layer`;
-    button.addEventListener("click", () => add(type));
+  const addButton = (text, title, run) => {
+    const button = el("button", { type: "button", className: "gel", title }, text);
+    button.addEventListener("click", run);
     addBar.append(button);
     addButtons.push(button);
+  };
+  for (const type of types) {
+    // a picture layer is made when a picture arrives, so + Picture opens the chooser (cancelling it leaves nothing behind)
+    const run = type === "image" && hooks.choosePicture ? () => hooks.choosePicture(false) : () => add(type);
+    addButton(`+ ${KINDS[type]}`, `Add a ${KINDS[type].toLowerCase()} layer`, run);
+    if (type === "image" && hooks.choosePicture && CAN_CAPTURE) addButton("+ Photo", "Take a photo with the camera", () => hooks.choosePicture(true));
   }
 
   function emit() { // the label changed: the form hears of it, the list and the selection box follow
@@ -271,9 +337,13 @@ export function createLayersWidget(options, hooks) {
     if (!item || !inspectorControls) return;
     const { group, controls } = inspectorControls;
     const gated = new Set(group.map((f) => f.gate).filter(Boolean));
-    const turned = item.rot;
+    const [turned, fit] = [item.rot, item.fit];
     for (const f of group) {
       if (!gated.has(f.name)) Object.assign(item, valueOf(f, controls.get(f.name), controls, item));
+    }
+    if (item.t === "image" && item.fit !== fit) { // back to the whole picture: the box takes its shape again
+      fitPicture(item, pictureSizes.get(item.path));
+      syncBox();
     }
     item.rot = Number(item.rot) || 0; // (a choice's value is text)
     if ((item.rot / 90) % 2 !== (turned / 90) % 2) swapBox(item); // a quarter turn turns the box too
@@ -287,6 +357,19 @@ export function createLayersWidget(options, hooks) {
     for (const [name, control] of inspectorControls.controls) {
       if (["x", "y", "w", "h", "scale"].includes(name)) control.set(item[name]);
     }
+  }
+
+  const pictureSizes = new Map(); // path -> [w, h] of the pictures added this visit (not saved: only for fitting boxes)
+  function fitPicture(item, size) { // the box takes the picture's shape, as large as fits in the box it had, centred there
+    if (!size || item.fit !== "contain") return; // ("Fill the box" crops to the box the user drew: leave it)
+    let [pw, ph] = size;
+    if (!(pw > 0 && ph > 0)) return;
+    if ((item.rot / 90) % 2) [pw, ph] = [ph, pw];
+    const scale = Math.min(item.w / pw, item.h / ph);
+    const [w, h] = [clamp(Math.round(pw * scale), minBox, W), clamp(Math.round(ph * scale), minBox, SH)];
+    item.x += Math.round((item.w - w) / 2);
+    item.y += Math.round((item.h - h) / 2);
+    [item.w, item.h] = [w, h];
   }
 
   function swapBox(item) { // a quarter turn about the box's centre: wide becomes tall (a sticker is square: nothing to do)
@@ -324,6 +407,7 @@ export function createLayersWidget(options, hooks) {
   }
   function remove() {
     if (!items[selected]) return;
+    hooks.say(`${KINDS[items[selected].t]} layer deleted. Undo (Ctrl+Z, or Edit → Undo) brings it back.`);
     items.splice(selected, 1);
     selected = items.length ? Math.min(selected, items.length - 1) : NONE;
     notifyForm();
@@ -337,10 +421,13 @@ export function createLayersWidget(options, hooks) {
   const overlay = el("div", { className: "layers-overlay", tabIndex: 0, hidden: true }, frame);
   overlay.setAttribute("aria-label", "Layers on the label: click one to select it, drag to move, arrow keys nudge, Delete removes");
 
+  // a whole picture (not cropped) keeps its shape when resized: stretching its box would only add empty space round it
+  const keepsShape = (item) => item.t === "image" && item.fit === "contain" && !!item.path;
   function updateOverlay() {
     const item = items[selected];
     frame.hidden = !item;
     if (!item) return;
+    handle.title = keepsShape(item) ? "Drag to resize (Shift changes the shape)" : "Drag to resize (Shift keeps the shape)";
     const [w, h] = sizeOf(item);
     frame.style.left = `${(item.x / W) * 100}%`;
     frame.style.top = `${(item.y / SH) * 100}%`;
@@ -352,15 +439,26 @@ export function createLayersWidget(options, hooks) {
     const box = overlay.getBoundingClientRect();
     return [((event.clientX - box.left) / box.width) * W, ((event.clientY - box.top) / box.height) * SH];
   };
+  // a layer that shows nothing yet (no text, no QR data, no picture) isn't grabbed from the label unless it is the selected
+  // one: an empty text box covering the label would otherwise catch every tap on blank paper and move something invisible
+  const showsNothing = (item) => (item.t === "text" && !item.text.trim()) || (item.t === "qr" && !item.data.trim()) || (item.t === "image" && !item.path);
   function pick(x, y) { // the smallest visible layer under the point (a text box can cover the whole label); on a tie the top one
     let best = -1;
     let bestArea = Infinity;
     items.forEach((item, i) => {
       const [w, h] = sizeOf(item);
-      if (item.hidden || x < item.x || y < item.y || x >= item.x + w || y >= item.y + h) return;
+      if (item.hidden || (i !== selected && showsNothing(item)) || x < item.x || y < item.y || x >= item.x + w || y >= item.y + h) return;
       if (w * h <= bestArea) [best, bestArea] = [i, w * h];
     });
     return best;
+  }
+
+  // a layer can hang off the edge (a cropped look), but a corner of it stays on the label so it can be grabbed again
+  const KEEP = 8;
+  function placeOnLabel(item, x, y) {
+    const [w, h] = sizeOf(item);
+    item.x = clamp(x, KEEP - w, W - KEEP);
+    item.y = clamp(y, KEEP - h, SH - KEEP);
   }
 
   let drag = null;
@@ -387,15 +485,19 @@ export function createLayersWidget(options, hooks) {
     const [dx, dy] = [Math.round(x - drag.x), Math.round(y - drag.y)];
     const { item, start } = drag;
     if (drag.mode === "move") {
-      item.x = start.x + dx;
-      item.y = start.y + dy;
+      placeOnLabel(item, start.x + dx, start.y + dy);
     } else if (item.t === "sticker") {
       const side = stickerSide(start) + Math.max(dx, dy);
       item.scale = clamp(Math.round(side / (stickerSide(start) / start.scale)), 1, options.layers.max_scale);
       [item.w, item.h] = sizeOf(item);
+    } else if (keepsShape(item) !== event.shiftKey) { // (Shift swaps: keeps a text box's shape, frees a picture's)
+      const ratio = start.h / start.w;
+      const grow = Math.abs(dx) >= Math.abs(dy) / ratio ? dx : dy / ratio; // follow whichever way the pointer went further
+      item.w = clamp(Math.round(start.w + grow), minBox, Math.min(W, SH / ratio));
+      item.h = clamp(Math.round(item.w * ratio), minBox, SH);
     } else {
       item.w = clamp(start.w + dx, minBox, W);
-      item.h = event.shiftKey ? clamp(Math.round((item.w * start.h) / start.w), minBox, SH) : clamp(start.h + dy, minBox, SH);
+      item.h = clamp(start.h + dy, minBox, SH);
     }
     syncBox();
     emitLight();
@@ -410,8 +512,7 @@ export function createLayersWidget(options, hooks) {
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
     if (move) {
       event.preventDefault();
-      item.x += move[0];
-      item.y += move[1];
+      placeOnLabel(item, item.x + move[0], item.y + move[1]);
       syncBox();
       emitLight();
     } else if (event.key === "Delete" || event.key === "Backspace") {
@@ -431,7 +532,9 @@ export function createLayersWidget(options, hooks) {
         try { raw = JSON.parse(text || "[]"); } catch (_) { /* damaged: start again */ }
         items = (Array.isArray(raw) ? raw : []).filter((l) => l && typeof l === "object").slice(0, max).map(full);
         if (!items.length) items = [full({ t: "text", ...area() })];
-        select(items.length - 1);
+        const keep = keepNext && (selected === PAPER || (selected >= 0 && selected < items.length));
+        keepNext = false;
+        select(keep ? selected : items.length - 1);
       },
       disable() {},
     };
@@ -452,6 +555,7 @@ export function createLayersWidget(options, hooks) {
       overlay.hidden = !on;
     },
     isActive: () => active,
+    keepSelection() { keepNext = true; },
     syncPaper() { seenArea = area(); },
     paperChanged() { // the frame changed: a text or picture layer that filled the old usable area fills the new one
       const before = seenArea || area();
@@ -469,16 +573,24 @@ export function createLayersWidget(options, hooks) {
       }
     },
     // a picture the user chose, dropped or pasted: `replace` (from a picture control) sets the selected picture layer's
-    // picture; otherwise it fills an empty selected picture layer, or becomes a new layer
-    usePicture(path, name, replace) {
+    // picture; otherwise it fills an empty selected picture layer, or becomes a new layer. `size` ([w, h], upright) gives
+    // the box the picture's shape.
+    usePicture(path, name, replace, size = null) {
+      if (size) pictureSizes.set(path, size);
       const item = items[selected];
       if (item && item.t === "image" && (replace || !item.path)) {
         item.path = path;
+        fitPicture(item, size);
+        syncBox();
         emit();
         buildInspector();
         return true;
       }
-      return add("image", { path }); // (at the limit, add says so and this is false)
+      if (!add("image", { path })) return false; // (at the limit, add says so)
+      fitPicture(items[selected], size);
+      syncBox();
+      emitLight();
+      return true;
     },
     selectedImage: () => !!(items[selected] && items[selected].t === "image"),
   };

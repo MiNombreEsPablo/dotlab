@@ -7,9 +7,9 @@
 // The label's simple controls are built from the description the engine provides (form.js).
 
 import { buildForm } from "./form.js";
-import { createImageWidget } from "./image.js";
+import { createImageWidget, friendlyName } from "./image.js";
 import { createDoodleWidget } from "./doodle.js";
-import { createLayersWidget, hasContent as layersHaveContent, withoutPictures } from "./layers.js";
+import { createLayersWidget, hasContent as layersHaveContent, withoutPictures, picturePaths, mapPictures } from "./layers.js";
 import { createMenubar } from "./menus.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
@@ -21,21 +21,21 @@ const status = (text, isError = false) => {
 };
 
 async function connectSeams() {
-  const [engineModule, printerModule, storeModule, filesModule, presetsModule] = await Promise.all([
+  const [engineModule, printerModule, storeModule, filesModule, presetsModule, picturesModule] = await Promise.all([
     import("./engine/pyodide.js"), import("./printer/index.js"), import("./store/local.js"), import("./files/browser.js"),
-    import("./presets/local.js"),
+    import("./presets/local.js"), import("./store/pictures.js"),
   ]);
   const engine = engineModule.createEngine(new URL("./", location.href).href);
   await engine.init(status);
   return {
-    engine, store: storeModule.createStore(), files: filesModule.createFiles(), presets: presetsModule.createPresets(engine),
+    engine, store: storeModule.createStore(), pictures: picturesModule.createPictureStore(), files: filesModule.createFiles(), presets: presetsModule.createPresets(engine),
     makePrinter: (options) => printerModule.createPrinter(engine, options),
   };
 }
 
 async function main() {
   status("Starting…");
-  const { engine, store, files, presets, makePrinter } = await connectSeams();
+  const { engine, store, pictures, files, presets, makePrinter } = await connectSeams();
   const options = await engine.options();
   const printer = makePrinter(options);
   const { width, sticker_height: stickerHeight } = options.geometry;
@@ -49,15 +49,31 @@ async function main() {
   let rendering = false;
   let again = false;
   let last = null;
-  // The label being designed is remembered between visits, so a reload or a closed tab loses nothing. Its picture is not
-  // (it lives in the engine's memory, not in storage): the page says so when it restores a label that had one.
+  // The label being designed is remembered between visits, so a reload or a closed tab loses nothing. Its pictures live
+  // in the engine's memory, which a reload empties, so their bytes are kept beside it (the pictures store), under the
+  // paths the label uses; on the next visit they go back into the engine (see `restore`).
   let saveTimer = null;
+  let restoring = true; // until the last label is back, remembering would overwrite it (and drop its pictures)
+  let keeping = Promise.resolve(); // picture saves, one after another
+  const keepPictures = (layersText) => {
+    keeping = keeping.then(async () => {
+      const paths = picturePaths(layersText);
+      for (const path of paths) {
+        if (await pictures.has(path)) continue;
+        try {
+          await pictures.put(path, await engine.pictureBytes(path), friendlyName(path));
+        } catch (_) { /* gone from the engine: nothing to keep */ }
+      }
+      await pictures.keepOnly(paths);
+    });
+  };
   const rememberNow = () => {
     clearTimeout(saveTimer);
     saveTimer = null; // nothing pending any more
+    if (restoring) return;
     const current = spec();
-    const { text, had } = withoutPictures(current.layers);
-    store.set("label", { spec: { ...current, layers: text }, hadPicture: had });
+    store.set("label", { spec: current });
+    keepPictures(current.layers);
   };
   const remember = () => {
     clearTimeout(saveTimer);
@@ -95,26 +111,29 @@ async function main() {
   // a picture the user chose, dropped or pasted: the engine takes it in and hands back the path the label uses
   async function useFile(file, replace = false) {
     if (!file) return;
-    status(`Reading ${file.name}…`);
+    const shown = friendlyName(file.name);
+    status(`Reading ${shown}…`);
     const started = performance.now();
     try {
       const path = await engine.addImage(new Uint8Array(await file.arrayBuffer()), file.name);
-      if (!layersUi.usePicture(path, file.name, replace)) return; // (the label is full: the widget said so)
+      const size = await engine.imageSize(path).catch(() => null); // (the box takes the picture's shape when it can)
+      if (!layersUi.usePicture(path, file.name, replace, size)) return; // (the label is full: the widget said so)
       status("");
       await refresh();
       const seconds = (performance.now() - started) / 1000;
-      if (seconds > 1.5) status(`${file.name} (${(file.size / 1e6).toFixed(1)} MB) took ${seconds.toFixed(1)} s to load.`);
+      if (seconds > 1.5) status(`${shown} (${(file.size / 1e6).toFixed(1)} MB) took ${seconds.toFixed(1)} s to load.`);
     } catch (e) {
       status(`Couldn't use that picture: ${e.message}`, true);
     }
   }
   const picture = createImageWidget(useFile, (text) => status(text, true));
-  const layersUi = createLayersWidget(options, { image: picture.make, fonts: (select) => previewFonts(select, options.fonts), say: status, paper: () => form.read() });
+  const layersUi = createLayersWidget(options, { image: picture.make, choosePicture: picture.choose, fonts: (select) => previewFonts(select, options.fonts), say: status, paper: () => form.read() });
   const doodle = createDoodleWidget(options);
   document.querySelector(".paper").append(layersUi.overlay, doodle.overlay);
   let activeTab = "";
   const form = buildForm(options.form, options.defaults, (field) => {
     if (field.tab === "output") return; // copies and darkness don't change the picture
+    labelHistory.changed();
     if (field.name === "border_style" || field.name === "bars") layersUi.paperChanged();
     if (field.name === "doodle" && activeTab === "doodle") { // the overlay already shows what was drawn
       remember();
@@ -159,7 +178,60 @@ async function main() {
   function writeForm(label) { // every way a whole label arrives (preset, file, last visit, new): the layers learn where the frame is
     form.write(label);
     layersUi.syncPaper();
+    labelHistory.changed(); // (so New label, Open and a preset can be undone too)
   }
+
+  // Undo and redo for the whole label. A step is the label as it settled (STEP_MS after the last change), so a slider
+  // drag or a typed word is one step, not dozens. The Doodle tab keeps its own per-stroke undo for Ctrl+Z while it is
+  // open, and a text box keeps the browser's; Edit > Undo always means the label.
+  const labelHistory = (() => {
+    const LIMIT = 50;
+    const STEP_MS = 500;
+    const back = [];
+    const forward = [];
+    let settled = null; // the label (JSON) as of the newest step; null until the last visit's label is back
+    let timer = null;
+    const now = () => JSON.stringify(spec());
+    function settle() {
+      clearTimeout(timer);
+      timer = null;
+      if (settled === null) return;
+      const current = now();
+      if (current === settled) return;
+      back.push(settled);
+      if (back.length > LIMIT) back.shift();
+      forward.length = 0;
+      settled = current;
+    }
+    async function travel(from, to, word) {
+      settle();
+      if (!from.length) return status(`Nothing to ${word}.`);
+      to.push(settled);
+      layersUi.keepSelection(); // (the same layer stays selected, when it is still there)
+      form.write(JSON.parse(from.pop()));
+      layersUi.syncPaper();
+      settled = now();
+      status("");
+      await refresh();
+    }
+    return {
+      start() { clearTimeout(timer); timer = null; settled = now(); },
+      changed() { if (settled === null) return; clearTimeout(timer); timer = setTimeout(settle, STEP_MS); },
+      undo: () => travel(back, forward, "undo"),
+      redo: () => travel(forward, back, "redo"),
+      canUndo: () => { settle(); return back.length > 0; },
+      canRedo: () => { settle(); return forward.length > 0; },
+    };
+  })();
+  addEventListener("keydown", (event) => { // Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y (not in a text box, nor taken by the doodle)
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) && event.target.type !== "range";
+    if (event.defaultPrevented || typing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    event.preventDefault();
+    if (key === "y" || event.shiftKey) labelHistory.redo();
+    else labelHistory.undo();
+  });
   $("form").append(form.tabs);
 
   // the printer row belongs to the Output box but differs per client, so it isn't in the form description
@@ -403,6 +475,9 @@ async function main() {
       { label: "Print", shortcut: "Ctrl+P", run: print, enabled: () => !$("print").disabled },
     ] },
     { label: "Edit", items: [
+      { label: "Undo", shortcut: "Ctrl+Z", display: true, run: () => labelHistory.undo(), enabled: () => labelHistory.canUndo() },
+      { label: "Redo", shortcut: "Ctrl+Shift+Z", display: true, run: () => labelHistory.redo(), enabled: () => labelHistory.canRedo() },
+      "-",
       { label: "Paste image", shortcut: "Ctrl+V", display: true, run: () => picture.paste() },
       { label: "Clear doodle", run: () => doodle.current().clear(), enabled: () => !!spec().doodle },
       "-",
@@ -418,17 +493,38 @@ async function main() {
       { label: "Report an issue…", run: () => openLink(options.app.issues_url) },
     ] },
   ]);
+  // the remembered label's pictures go back into the engine; a path whose picture wasn't kept is emptied
+  async function restore(label) {
+    const moved = new Map();
+    let lost = 0;
+    for (const path of picturePaths(label.layers)) {
+      const found = await pictures.get(path);
+      let now = "";
+      if (found) {
+        try { now = await engine.addImage(found.bytes, found.name); } catch (_) { /* damaged: lost */ }
+      }
+      if (!now) lost += 1;
+      moved.set(path, now);
+    }
+    return { spec: moved.size ? { ...label, layers: mapPictures(label.layers, (path) => moved.get(path) || "") } : label, lost };
+  }
+
   status("");
   const kept = await store.get("label", null);
   let restoreNote = "";
   if (kept && kept.spec) {
     try {
-      writeForm(await engine.migrate(kept.spec));
-      if (kept.hadPicture) status("Restored your last label. Its picture isn't kept: add it again, or use Save, which keeps pictures.");
+      const { spec: restored, lost } = await restore(kept.spec);
+      writeForm(await engine.migrate(restored));
+      if (kept.hadPicture || lost) { // (hadPicture: remembered before pictures were kept)
+        status(`Restored your last label, but ${lost > 1 ? "some of its pictures weren't" : "its picture wasn't"} kept: add ${lost > 1 ? "them" : "it"} again.`);
+      }
     } catch (e) { // a label that can't be opened: start fresh, and say why
       restoreNote = `Couldn't restore your last label (${e.message}); starting a new one.`;
     }
   }
+  restoring = false;
+  labelHistory.start(); // (restoring the last label is not a step to undo)
   await refresh();
   if (restoreNote) status(restoreNote, true);
   // For tests: the label as the page sees it, and whether it is idle.

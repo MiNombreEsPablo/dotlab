@@ -91,6 +91,11 @@ def adopt_image(path: str, name: str = "") -> str:
     return imaging.adopt(path, name)
 
 
+def image_size(path: str) -> list[int]:
+    """[width, height] of a picture `adopt_image` returned, upright, so a client can give its layer the picture's shape."""
+    return list(imaging.upright_size(path))
+
+
 def label_to_json(label: spec.LabelSpec) -> str:
     """A label as JSON text, the form every client takes."""
     return json.dumps(asdict(label))

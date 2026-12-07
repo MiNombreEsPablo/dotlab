@@ -363,7 +363,12 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 /* layers: the list, the inspector, and the selection box over the preview */
 .layer-add { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .layer-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
-.layer { display: flex; align-items: center; gap: 6px; }
+.layer { display: flex; align-items: center; gap: 6px; min-width: 0; } /* (a grid item: without this a long name widens the list) */
+.layer-grip { flex: none; padding: 4px 2px; cursor: grab; touch-action: none; user-select: none; opacity: 0.6; color: var(--text); }
+.layer.dragging { opacity: 0.5; }
+.layer.dragging .layer-grip { cursor: grabbing; }
+.layer.drop-above { box-shadow: 0 -3px 0 var(--focus); }
+.layer.drop-below { box-shadow: 0 3px 0 var(--focus); }
 .paper-entry { margin-top: 4px; padding-top: 6px; border-top: 2px dotted var(--raised); }
 .layer-row {
   flex: 1 1 auto; min-width: 0; display: flex; gap: 8px; align-items: baseline; padding: 4px 8px;
@@ -461,6 +466,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 
 @media (pointer: coarse) { /* a finger needs bigger targets than a mouse */
   .layer-row { min-height: 44px; align-items: center; }
+  .layer-grip { padding: 12px 8px; }
   .sticker { padding: 6px; }
   .sel-handle { right: -16px; bottom: -16px; width: 32px; height: 32px; border: 10px solid transparent; background-clip: padding-box; }
   .menu-title { padding: 9px 14px; }

@@ -30,7 +30,8 @@ def load_gray(path: str) -> Image.Image:
     return _decode(path, stat.st_mtime_ns, stat.st_size)
 
 
-@functools.lru_cache(maxsize=2)  # two pictures at most: a 48 MP photo is about 48 MB once decoded
+@functools.lru_cache(maxsize=8)  # a picture adopted here is at most MAX_SIDE on its long side (~2 MB decoded); a full-size
+# picture from an older label file is bigger, but rare. With fewer slots than pictures every render missed every time.
 def _decode(path: str, mtime_ns: int, size: int) -> Image.Image:
     img = ImageOps.exif_transpose(Image.open(path))
     if _has_alpha(img):
@@ -38,6 +39,14 @@ def _decode(path: str, mtime_ns: int, size: int) -> Image.Image:
         flat = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         img = Image.alpha_composite(flat, rgba)
     return img.convert("L")
+
+
+def upright_size(path: str) -> tuple[int, int]:
+    """A picture's (width, height) as it is shown: turned by its EXIF orientation. Reads the header only."""
+    with Image.open(path) as img:
+        width, height = img.size
+        turned = img.getexif().get(0x0112) in (5, 6, 7, 8)  # the orientations that are a quarter turn
+    return (height, width) if turned else (width, height)
 
 
 def load_alpha(path: str) -> Image.Image | None:
@@ -51,11 +60,12 @@ def _has_alpha(img: Image.Image) -> bool:
     return img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
 
 
-@functools.lru_cache(maxsize=2)
+@functools.lru_cache(maxsize=8)
 def _decode_alpha(path: str, mtime_ns: int, size: int) -> Image.Image | None:
-    img = ImageOps.exif_transpose(Image.open(path))
-    if not _has_alpha(img):
+    img = Image.open(path)
+    if not _has_alpha(img):  # known from the header: a JPEG photo is never decoded just to find it has no transparency
         return None
+    img = ImageOps.exif_transpose(img)
     alpha = img.convert("RGBA").getchannel("A").point([0] * 128 + [255] * 128)  # the printer has no half-way: 50 %
     return alpha if alpha.getextrema()[0] == 0 else None  # fully opaque after all: nothing to cut out
 
@@ -149,6 +159,12 @@ def _dither(img: Image.Image, spec: LabelSpec, *, final: bool) -> Image.Image:
     return img if final else img.convert("1", dither=Image.Dither.FLOYDSTEINBERG).convert("L")
 
 
+def crop_centre(spec) -> tuple[float, float]:
+    """Which part of a picture "Fill the box" keeps: (0, 0) its top-left, (0.5, 0.5) the middle (the default), in the
+    picture's own frame. `crop_x`/`crop_y` are 0-100; a label from before layers has neither."""
+    return tuple(min(100, max(0, getattr(spec, name, 50))) / 100 for name in ("crop_x", "crop_y"))
+
+
 def process(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False) -> Image.Image:
     """The picture for `spec`, fitted inside `box` (default: the whole sticker); `cover` fills the box and crops.
 
@@ -156,7 +172,7 @@ def process(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False
     itself turns chunky (the look of 90s handheld cameras) instead of staying one dot wide inside each block.
     """
     gray = load_gray(spec.image_path)
-    img = ImageOps.fit(gray, box) if cover else ImageOps.contain(gray, box)
+    img = ImageOps.fit(gray, box, centering=crop_centre(spec)) if cover else ImageOps.contain(gray, box)
     if spec.mirror:
         img = ImageOps.mirror(img)
     if spec.flip:
@@ -199,7 +215,8 @@ def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = 
     alpha, cut = load_alpha(spec.image_path), max(0, min(100, getattr(spec, "cutout", 0)))
     if alpha is None and not cut:
         return None
-    fit = ImageOps.fit if cover else ImageOps.contain
+    def fit(img, size):
+        return ImageOps.fit(img, size, centering=crop_centre(spec)) if cover else ImageOps.contain(img, size)
     mask = fit(alpha, box) if alpha is not None else Image.new("L", fit(load_gray(spec.image_path), box).size, 255)
     if cut:
         gone = _flat_background(fit(load_gray(spec.image_path), box), round(cut * 1.2))
@@ -212,6 +229,10 @@ def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = 
 
 
 MAX_PICTURE_BYTES = 40 * 1024 * 1024  # a phone photo is a few MB; this keeps a mistake (a video, an archive) out
+# A box is at most 384 x 224 dots, so a picture is kept at most this big on its long side (4x headroom for a crop). A
+# 12 MP phone photo shrinks from ~140 ms to decode and ~30 ms to fit per render to a few ms, and a label file that
+# embeds it from ~10 MB to a few hundred KB.
+MAX_SIDE = 1600
 _FORMAT_SUFFIX = {"PNG": ".png", "JPEG": ".jpg", "BMP": ".bmp", "GIF": ".gif", "WEBP": ".webp"}
 
 
@@ -238,11 +259,40 @@ def adopt(source, name: str = "") -> str:
     if suffix is None:
         raise ValueError(f"{label} is a {kind} picture; use PNG, JPEG, BMP, GIF or WebP.")
     data = source.read_bytes()
+    smaller = shrunk_suffix(source)
+    suffix = smaller or suffix
     stem = re.sub(r"[^A-Za-z0-9._ -]+", "_", Path(name).stem).strip(" .")[:40]  # the name the user knows it by
+    # (named after the bytes chosen, so choosing the same photo again finds the copy already shrunk)
     target = pictures_dir() / (f"{hashlib.sha256(data).hexdigest()[:16]}{'-' + stem if stem else ''}{suffix}")
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_suffix(".part")
-        partial.write_bytes(data)
+        if smaller:
+            write_smaller(source, partial)
+        else:
+            partial.write_bytes(data)
         partial.replace(target)  # never a half-written picture under its final name
     return str(target)
+
+
+def shrunk_suffix(source) -> str | None:
+    """None when the picture is small enough to keep as it is; otherwise the suffix `write_smaller` will give it."""
+    try:
+        with Image.open(source) as img:
+            return (".png" if _has_alpha(img) else ".jpg") if max(img.size) > MAX_SIDE else None
+    except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
+        return None  # (not a picture: whoever draws it says so)
+
+
+def write_smaller(source, target) -> None:
+    """`source` upright (its EXIF orientation applied) and shrunk to MAX_SIDE on its long side: a PNG when it has
+    transparency, otherwise a JPEG of high quality (the printer's dots can't show the difference)."""
+    with Image.open(source) as opened:
+        alpha = _has_alpha(opened)
+        img = ImageOps.exif_transpose(opened)
+        img = img.convert("RGBA" if alpha else ("L" if img.mode in ("1", "L", "I", "I;16", "F") else "RGB"))
+        img.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+        if alpha:
+            img.save(target, format="PNG")
+        else:
+            img.save(target, format="JPEG", quality=92)

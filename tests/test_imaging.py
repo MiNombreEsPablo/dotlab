@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from dotlab import core, imaging
+from dotlab import composition, core, imaging, layers
 
 
 def _save(tmp_path, img, name="in.png", **kw):
@@ -274,3 +274,58 @@ def test_atkinson_is_a_choice_that_reaches_the_label(tmp_path):
     atkinson = core.render(LabelSpec(image_path=str(path), dither="atkinson"))
     assert floyd.tobytes() != atkinson.tobytes()
     assert atkinson.crop((0, 0, 384, 224)).getcolors() and {c for _, c in atkinson.crop((0, 0, 384, 224)).getcolors()} <= {0, 255}
+
+
+def test_adopt_shrinks_a_big_photo_upright_and_keeps_a_small_one_as_it_is(tmp_path):
+    photo = tmp_path / "photo.jpg"
+    exif = Image.Exif()
+    exif[0x0112] = 6  # a phone held upright: the pixels are stored on their side
+    Image.new("RGB", (4000, 3000), (200, 100, 50)).save(photo, exif=exif)
+    kept = Path(imaging.adopt(photo, "photo.jpg"))
+    with Image.open(kept) as img:
+        assert img.size == (imaging.MAX_SIDE * 3 // 4, imaging.MAX_SIDE) and not img.getexif().get(0x0112)
+    assert kept.suffix == ".jpg" and kept.name.endswith("-photo.jpg")
+    assert imaging.adopt(photo, "photo.jpg") == str(kept)  # the same photo again is the same file
+    small = _picture(tmp_path)
+    assert Path(imaging.adopt(small, "s.png")).read_bytes() == small.read_bytes()
+
+
+def test_adopt_keeps_a_big_picture_see_through(tmp_path):
+    path = tmp_path / "logo.webp"
+    img = Image.new("RGBA", (2400, 1200), (0, 0, 0, 0))
+    img.paste((0, 0, 0, 255), (800, 400, 1600, 800))
+    img.save(path)
+    kept = imaging.adopt(path, "logo.webp")
+    assert kept.endswith(".png") and imaging.load_alpha(kept) is not None
+
+
+def test_a_full_size_photo_in_an_old_label_file_is_shrunk_when_opened(tmp_path):
+    big = tmp_path / "big.jpg"
+    Image.new("RGB", (3000, 2000), "white").save(big)
+    blob = composition.dumps(core.LabelSpec(layers=layers.encode([layers.Layer("image", path=str(big))])))
+    back = composition.loads(blob, image_dir=tmp_path / "out")
+    with Image.open(layers.parse(back.layers)[0].path) as img:
+        assert max(img.size) == imaging.MAX_SIDE
+
+
+def test_three_pictures_stay_decoded_between_renders(tmp_path):
+    paths = [str(_picture(tmp_path, f"{i}.png", color=(i, i, i))) for i in range(3)]
+    imaging._decode.cache_clear()
+    for _ in range(2):
+        for path in paths:
+            imaging.load_gray(path)
+    assert imaging._decode.cache_info().misses == 3
+
+
+def test_fill_the_box_keeps_the_part_of_the_picture_the_crop_asks_for(tmp_path):
+    path = tmp_path / "half.png"
+    img = Image.new("RGBA", (200, 50), (255, 255, 255, 0))  # see-through on the left, solid black on the right
+    img.paste((0, 0, 0, 255), (100, 0, 200, 50))
+    img.save(path)
+    def look(crop_x):
+        spec = layers.Layer("image", path=str(path), fit="cover", crop_x=crop_x).picture()
+        return imaging.process(spec, (50, 50), cover=True), imaging.process_mask(spec, (50, 50), cover=True)
+    (left, left_mask), (middle, _), (right, right_mask) = look(0), look(50), look(100)
+    assert left.getextrema() == (255, 255) and right.getextrema()[1] == 0  # the white left end, the black right end
+    assert left_mask.getextrema() == (0, 0) and right_mask.getextrema() == (255, 255)  # the see-through part moves with it
+    assert middle.getextrema() == (0, 255)  # 50 is the middle, as before

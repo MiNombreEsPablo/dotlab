@@ -80,6 +80,15 @@ const handlers = {
       throw new Error(pythonMessage(e));
     }
   },
+  async pictureBytes({ path }) { // the bytes of a picture addImage stored (to remember it between visits)
+    return py.FS.readFile(path);
+  },
+  async imageSize({ path }) { // [width, height] of an adopted picture, upright
+    const size = api.image_size(path);
+    const list = size.toJs();
+    size.destroy();
+    return list;
+  },
   async migrate({ spec }) { // a label from before layers -> the same label made of layers (JSON text)
     try {
       return api.migrate(spec);

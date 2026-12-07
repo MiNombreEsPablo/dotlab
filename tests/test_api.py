@@ -128,6 +128,18 @@ def test_adopt_image_gives_back_a_path_for_the_label(tmp_path):
     assert 0 in api.preview_pixels({"image_path": path})
 
 
+def test_image_size_is_the_picture_as_shown(tmp_path):
+    from PIL import Image
+
+    wide, turned = tmp_path / "wide.jpg", tmp_path / "turned.jpg"
+    Image.new("RGB", (60, 20)).save(wide)
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored on its side: shown 20 wide, 60 tall
+    Image.new("RGB", (60, 20)).save(turned, exif=exif)
+    assert api.image_size(api.adopt_image(str(wide), "wide.jpg")) == [60, 20]
+    assert api.image_size(str(turned)) == [20, 60]
+
+
 # --- exporting the label as an image ---------------------------------------------------------------------------------
 
 def test_export_png_is_the_printed_sticker_at_the_chosen_size():

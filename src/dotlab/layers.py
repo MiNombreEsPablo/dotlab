@@ -54,6 +54,8 @@ class Layer:
     pixelate: int = 0
     invert: bool = False
     cutout: int = 0  # 0 = off, 1-100: the flat background (the colour along the picture's edge) is see-through
+    crop_x: int = 50  # with fit "cover": which part of the picture is kept, 0 = its left edge .. 100 = its right edge
+    crop_y: int = 50  # 0 = its top .. 100 = its bottom
     # qr
     data: str = ""
     # sticker (its box is the sticker as drawn: side x scale)
@@ -65,7 +67,7 @@ class Layer:
         return SimpleNamespace(
             image_path=self.path, dither=self.dither, threshold=self.threshold, brightness=self.brightness,
             contrast=self.contrast, gamma=self.gamma, pixelate=self.pixelate, mirror=self.mirror, flip=self.flip,
-            invert=self.invert, cutout=self.cutout)
+            invert=self.invert, cutout=self.cutout, crop_x=self.crop_x, crop_y=self.crop_y)
 
     def to_dict(self) -> dict:
         """Only what differs from the defaults (`t` always)."""

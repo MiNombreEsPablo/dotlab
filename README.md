@@ -51,17 +51,17 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   synthwave sun, vaporwave checkerboard floor, matrix rain, halftone, bricks, waves, zigzag, diamonds, rings, crosshatch, TV static. **Borders:** solid, double, dotted, checker, Win95 bevel, marquee lights,
   cyber panel, HUD brackets, ruler ticks. **Bars:** under-construction hazard stripes.
 - **Layers:** text, pictures, QR codes and stickers are all layers, as many as you like (up to 48). Click one on the label to
-  select it, drag to move, drag the corner to resize, arrow keys nudge and Delete removes it; the same inspector edits any
+  select it, drag to move, drag the corner to resize, arrow keys nudge and Delete removes it; drag a layer's grip in the list to restack it; the same inspector edits any
   of them (position, size, rotate in quarter turns, mirror, flip upside down, order, show/hide, duplicate) plus what is specific to its kind. The **Paper** entry at the
   bottom of the list holds the background, border and bars. Copies, darkness and saved **presets** are next to the Print
   button.
-- **Pictures:** drag one in, paste it (Ctrl+V) or browse. A picture layer can fill its box (text over it gets a white
+- **Pictures:** drag one in, paste it (Ctrl+V) or use *+ Picture*; on a phone or tablet, *+ Photo* takes one with the camera. Its box takes the picture's shape and keeps it when resized (Shift stretches). Big photos are shrunk to 1600 px when added. A picture layer can fill its box, with *Crop across*/*Crop down* choosing which part shows (text over it gets a white
   halo). Floyd–Steinberg, Atkinson (the crisp first-Mac look), ordered (Bayer) crosshatch or hard-cutoff dithering;
   brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so the paper
   and the layers below show through; **Remove background** does the same for a flat-colour background (a screenshot,
   a logo on white) with one slider. Phone photos keep their orientation.
 - **Doodle:** freehand ink on the label with brushes, spray, outlined or filled shapes, a paint bucket, 18 dither patterns to paint with (bricks, waves, plus signs, TV static…), Shift for straight lines, squares and circles, a snap-to-grid graph paper mode, with undo and redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y).
-- **Remembers your work:** the label you were designing is back when you reopen the page (its picture isn't kept: *Save* keeps pictures). *File → New label* starts over.
+- **Remembers your work:** the label you were designing is back when you reopen the page with its pictures. *File → New label* starts over, and *Edit → Undo* (Ctrl+Z) takes back any change, a deleted layer or a new label included.
 - **Save and share:** *Save* writes the label as a normal 1-bit **PNG** with the whole design stored inside it. Any
   image viewer or editor opens it as a picture; Dotlab opens it again for editing (*Open label*, or drop it on the
   page). *Copy image* puts the label on the clipboard, at printed size or enlarged 4×.
@@ -96,18 +96,19 @@ work to build and to keep working).
 **Next**
 - [ ] `research` Check Print from Chrome/Edge on real Windows and macOS machines, and fix what turns up. Testers wanted.
 - [ ] `polish` Try *Help → Install app…* on real devices (Chrome desktop, Android) and fix what turns up
-- [ ] `useful` Open Recent (the page already remembers the label you were on, minus its picture)
+- [ ] `useful` Open Recent (the page already remembers the label you were on, pictures included)
 - [x] `fun` More stickers (79, in themed groups), and every element a movable, resizable layer
 - [ ] `fun` Poster mode: split one large image across several stickers, with alignment marks
 
 **Later**
 - [ ] `useful` `big` Batch-print from a CSV (`{column}` placeholders in the text and QR fields)
-- [ ] `useful` `big` Undo/redo for the whole label (the Doodle tab has its own), then an album: recent and saved labels as a thumbnail gallery
+- [x] `useful` Undo/redo for the whole label (the Doodle tab keeps its own, per stroke)
+- [ ] `useful` `big` An album: recent and saved labels as a thumbnail gallery
 - [ ] `polish` Presets (kept in the browser) and label files overlap: merge them or make the difference obvious
 - [ ] `infra` `big` A Play Store listing as a Trusted Web Activity, for discovery. Needs the app on its own origin root (a custom domain, e.g. a subdomain, instead of `/dotlab/` on github.io), a Digital Asset Links file, and a Play closed test first
 - [ ] `fun` More themes: Win95/98 grey, and user-defined colour themes
 - [ ] `useful` Zoomable preview with a ruler/grid overlay
-- [ ] `fun` `big` Webcam capture: take a photo and print it (`getUserMedia`)
+- [ ] `fun` `big` Webcam capture on desktop: take a photo and print it (`getUserMedia`; phones and tablets already have *Camera*)
 - [ ] `polish` Accessibility pass: name the remaining controls, try Orca and NVDA, and show a checkbox's state with a tick as well as colour
 - [ ] `polish` A keyboard-shortcuts window (Ctrl+?)
 

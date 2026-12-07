@@ -20,7 +20,7 @@ from pathlib import Path
 
 from PIL import Image, PngImagePlugin
 
-from . import doodle, layers, stickers
+from . import doodle, imaging, layers, stickers
 from .render import PrinterError, label_bitmap
 from .spec import IMAGE_SUFFIXES, LabelSpec
 
@@ -113,9 +113,14 @@ def _store_image(name: str, blob: bytes, folder: Path | None) -> Path:
     suffix = Path(name).suffix.lower()
     stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(name).stem)[:40] or "image"
     # The content hash in the name keeps it unique and stable, and nothing from the file picks the directory.
-    path = folder / f"{hashlib.sha256(blob).hexdigest()[:12]}-{stem}{suffix if suffix in IMAGE_SUFFIXES else '.png'}"
+    smaller = imaging.shrunk_suffix(io.BytesIO(blob))  # a full-size photo from a file saved before pictures were shrunk
+    suffix = smaller or (suffix if suffix in IMAGE_SUFFIXES else ".png")
+    path = folder / f"{hashlib.sha256(blob).hexdigest()[:12]}-{stem}{suffix}"
     if not path.exists():
-        path.write_bytes(blob)
+        if smaller:
+            imaging.write_smaller(io.BytesIO(blob), path)
+        else:
+            path.write_bytes(blob)
     return path
 
 

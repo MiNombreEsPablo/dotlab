@@ -131,6 +131,10 @@ LAYER_FIELDS = (
           tip="Drop, paste or browse for a picture; it is fitted inside the layer's box"),
     Field("fit", "choice", "Fit", "image", choices=(("contain", "Whole picture", ""), ("cover", "Fill the box (crop)", "")),
           tip="'Fill the box' crops the picture to the box; text above it gets a white halo to stay readable"),
+    Field("crop_x", "slider", "Crop across", "image", minimum=0, maximum=100, show_when=("fit", ("cover",)),
+          tip="Which part of the picture fills the box: 0 keeps its left edge, 100 its right edge"),
+    Field("crop_y", "slider", "Crop down", "image", minimum=0, maximum=100, show_when=("fit", ("cover",)),
+          tip="Which part of the picture fills the box: 0 keeps its top, 100 its bottom"),
     Field("dither", "choice", "Dither", "image", choices=_choices(spec.DITHERS + ("threshold",)), gate="threshold",
           tip="Floyd–Steinberg is smooth and best for photos; Atkinson is crisper, with the punchy\n"
               "look of the first Macs; ordered dithering gives the regular crosshatch of 90s handheld\n"

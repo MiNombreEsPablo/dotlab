@@ -1,6 +1,6 @@
 // Engine seam, browser adapter: the engine in the browser, answered by Pyodide in a worker.
 //   init(onProgress)  options() -> object  preview(spec) -> {pixels: Uint8Array(W*H gray), hints: string[]}
-//   tspl(spec) -> Uint8Array   addImage(bytes, name) -> path   exportPng(spec, scale) -> {data, name}
+//   tspl(spec) -> Uint8Array   addImage(bytes, name) -> path   imageSize(path) -> [w, h]   pictureBytes(path) -> Uint8Array   exportPng(spec, scale) -> {data, name}
 //   statusProblems(byte) -> string[]
 // `spec` is a plain object (the label's JSON); the worker gets it as text.
 
@@ -36,6 +36,10 @@ export function createEngine(baseUrl) {
     preview: (spec) => call("preview", { spec: JSON.stringify(spec) }),
     // bytes of a picture the user chose -> the path to put in the label (rejects with a sentence if it isn't usable)
     addImage: (bytes, name) => call("addImage", { data: bytes, name }, [bytes.buffer]),
+    // [width, height] of a picture addImage took in, upright (for the shape of its layer's box)
+    imageSize: (path) => call("imageSize", { path }),
+    // the bytes of a picture addImage took in (as stored: upright and shrunk), to keep it between visits
+    pictureBytes: (path) => call("pictureBytes", { path }),
     // a label from before layers (an old preset, a remembered label) as the same label made of layers
     migrate: async (spec) => JSON.parse(await call("migrate", { spec: JSON.stringify(spec) })),
     // a preset to keep: {name, spec}
