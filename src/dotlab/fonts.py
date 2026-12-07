@@ -2,7 +2,9 @@
 fontconfig, which Windows and macOS lack).
 
 All are SIL OFL (DejaVu: its own free licence) (licence texts in fonts/LICENSES). Latin-only display fonts borrow Japanese glyphs from
-FALLBACK_JA at render time, and the `ja` ones cover Japanese themselves.
+FALLBACK_JA at render time, and the `ja` ones cover Japanese themselves. Russian works the same way, except that the
+letters a font lacks come from a font in its own style (`CYRILLIC_FALLBACK`, one per category: a pixel font borrows
+pixel Cyrillic, a blackletter one Old-Slavonic-style Cyrillic), and the `ru` ones cover Cyrillic themselves.
 """
 from __future__ import annotations
 
@@ -18,6 +20,7 @@ class BundledFont:
     category: str
     files: dict[str, str]  # "regular" | "bold" | "italic" | "bolditalic" -> file in FONT_DIR
     ja: bool = False  # covers kana and kanji itself
+    ru: bool = False  # covers the Russian alphabet itself
     note: str = ""
     license: str = ""  # file in FONT_DIR/LICENSES; default LICENSE.<family slug>
 
@@ -45,11 +48,12 @@ BUNDLED = (
     BundledFont("Oxanium", CYBER, {"regular": "Oxanium[wght].ttf"}, note="variable weight"),
     BundledFont("Share Tech Mono", CYBER, {"regular": "ShareTechMono-Regular.ttf"}),
     BundledFont("Rajdhani", CYBER, {"regular": "Rajdhani-Regular.ttf", "bold": "Rajdhani-Bold.ttf"}),
-    BundledFont("Press Start 2P", PIXEL, {"regular": "PressStart2P-Regular.ttf"}),
+    BundledFont("Russo One", CYBER, {"regular": "RussoOne-Regular.ttf"}, ru=True),
+    BundledFont("Press Start 2P", PIXEL, {"regular": "PressStart2P-Regular.ttf"}, ru=True),
     BundledFont("VT323", PIXEL, {"regular": "VT323-Regular.ttf"}),
     BundledFont("Silkscreen", PIXEL, {"regular": "Silkscreen-Regular.ttf", "bold": "Silkscreen-Bold.ttf"}),
     BundledFont("Pixelify Sans", PIXEL, {"regular": "PixelifySans[wght].ttf"}, note="variable weight"),
-    BundledFont("DotGothic16", PIXEL, {"regular": "DotGothic16-Regular.ttf"}, ja=True),
+    BundledFont("DotGothic16", PIXEL, {"regular": "DotGothic16-Regular.ttf"}, ja=True, ru=True),
     BundledFont(
         "Comic Neue", WEB,
         {"regular": "ComicNeue-Regular.ttf", "bold": "ComicNeue-Bold.ttf",
@@ -58,33 +62,53 @@ BUNDLED = (
     BundledFont("Bangers", WEB, {"regular": "Bangers-Regular.ttf"}),
     BundledFont("Righteous", WEB, {"regular": "Righteous-Regular.ttf"}),
     BundledFont("Yusei Magic", WEB, {"regular": "YuseiMagic-Regular.ttf"}, ja=True, note="marker"),
+    BundledFont("Neucha", WEB, {"regular": "Neucha.ttf"}, ru=True, note="hand-drawn"),
     BundledFont("Bungee", DISPLAY, {"regular": "Bungee-Regular.ttf"}),
     BundledFont("Black Ops One", DISPLAY, {"regular": "BlackOpsOne-Regular.ttf"}),
     BundledFont("Monoton", DISPLAY, {"regular": "Monoton-Regular.ttf"}),
     BundledFont("Major Mono Display", DISPLAY, {"regular": "MajorMonoDisplay-Regular.ttf"}),
-    BundledFont("Dela Gothic One", DISPLAY, {"regular": "DelaGothicOne-Regular.ttf"}, ja=True),
-    BundledFont("Stick", DISPLAY, {"regular": "Stick-Regular.ttf"}, ja=True),
+    BundledFont("Dela Gothic One", DISPLAY, {"regular": "DelaGothicOne-Regular.ttf"}, ja=True, ru=True),
+    BundledFont("Stick", DISPLAY, {"regular": "Stick-Regular.ttf"}, ja=True, ru=True),
     BundledFont("Cinzel", GOTHIC, {"regular": "Cinzel[wght].ttf"}, note="variable weight"),
     BundledFont("UnifrakturMaguntia", GOTHIC, {"regular": "UnifrakturMaguntia-Book.ttf"}),
     BundledFont("Pirata One", GOTHIC, {"regular": "PirataOne-Regular.ttf"}),
+    BundledFont("Ruslan Display", GOTHIC, {"regular": "RuslanDisplay-Regular.ttf"}, ru=True, note="Old Slavonic"),
     BundledFont(
         "DejaVu Sans", CLEAN,
         {"regular": "DejaVuSans.ttf", "bold": "DejaVuSans-Bold.ttf",
          "italic": "DejaVuSans-Oblique.ttf", "bolditalic": "DejaVuSans-BoldOblique.ttf"},
-        license="LICENSE.dejavu",
+        license="LICENSE.dejavu", ru=True,
     ),
     BundledFont(
         "DejaVu Sans Mono", CLEAN, {"regular": "DejaVuSansMono.ttf", "bold": "DejaVuSansMono-Bold.ttf"},
-        license="LICENSE.dejavu",
+        license="LICENSE.dejavu", ru=True,
     ),
     BundledFont(
         "Zen Kaku Gothic New", CLEAN,
-        {"regular": "ZenKakuGothicNew-Regular.ttf", "bold": "ZenKakuGothicNew-Bold.ttf"}, ja=True,
+        {"regular": "ZenKakuGothicNew-Regular.ttf", "bold": "ZenKakuGothicNew-Bold.ttf"}, ja=True, ru=True,
     ),
 )
 
 FALLBACK_JA = next(f for f in BUNDLED if f.family == "Zen Kaku Gothic New")
 _BY_FAMILY = {f.family.casefold(): f for f in BUNDLED}
+# Where a font without Russian borrows its Cyrillic: a font of its own style (a font with `ru` keeps its own)
+CYRILLIC_FALLBACK = {CYBER: "Russo One", PIXEL: "Press Start 2P", WEB: "Neucha", DISPLAY: "Dela Gothic One",
+                     GOTHIC: "Ruslan Display", CLEAN: "DejaVu Sans"}
+_BY_FILE = {name: f for f in BUNDLED for name in f.files.values()}
+
+
+def is_cyrillic(ch: str) -> bool:
+    return "\u0400" <= ch <= "\u052f"  # Cyrillic and its supplement
+
+
+def cyrillic_fallback(path: str, bold: bool) -> str | None:
+    """The file a bundled font at `path` borrows Cyrillic from (in its own style), or None (it has the whole Russian
+    alphabet, or isn't bundled). A font with only part of it (Pixelify Sans lacks О and П) borrows all of it, so one
+    word never mixes two fonts."""
+    owner = _BY_FILE.get(Path(path).name) if Path(path).parent == FONT_DIR else None
+    if owner is None or owner.ru:
+        return None
+    return _BY_FAMILY[CYRILLIC_FALLBACK[owner.category].casefold()].pick(bold, False)[0]
 
 
 def bundled_font(family: str) -> BundledFont | None:

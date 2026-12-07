@@ -142,21 +142,28 @@ def covers(path: str, ch: str) -> bool:
 
 
 class _FontSet:
-    """A primary font plus a Japanese fallback for the glyphs it lacks (Pillow has no per-glyph fallback)."""
+    """A primary font plus fallbacks for the glyphs it lacks (Pillow has no per-glyph fallback): Cyrillic from a font of
+    the primary's own style (`fonts.CYRILLIC_FALLBACK`), everything else (Japanese first of all) from FALLBACK_JA."""
 
     def __init__(self, path: str, size: int, bold: bool) -> None:
         self.path, self.size, self.bold = path, size, bold
         self.primary = _font(path, size, bold)
         self._fallback_path = bundled_fonts.FALLBACK_JA.pick(bold, False)[0]
-        self._fallback: ImageFont.FreeTypeFont | None = None
+        self._cyrillic_path = bundled_fonts.cyrillic_fallback(path, bold)
+        self._loaded: dict[str, ImageFont.FreeTypeFont] = {}
+
+    def _load(self, path: str) -> ImageFont.FreeTypeFont:
+        if path not in self._loaded:
+            self._loaded[path] = _font(path, self.size, self.bold)
+        return self._loaded[path]
 
     def pick(self, ch: str) -> ImageFont.FreeTypeFont:
+        if self._cyrillic_path and bundled_fonts.is_cyrillic(ch) and covers(self._cyrillic_path, ch):
+            return self._load(self._cyrillic_path)  # (before the primary's own: a font with part of it borrows all)
         if ch.isspace() or covers(self.path, ch):
             return self.primary
         if covers(self._fallback_path, ch):
-            if self._fallback is None:
-                self._fallback = _font(self._fallback_path, self.size, self.bold)
-            return self._fallback
+            return self._load(self._fallback_path)
         return self.primary  # nothing has it: let the primary draw its own missing-glyph box
 
 

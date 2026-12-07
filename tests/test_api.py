@@ -208,3 +208,12 @@ def test_a_file_that_is_not_a_label_gets_a_sentence(tmp_path):
 
 def test_the_label_file_type_is_published():
     assert json.loads(api.options())["composition"] == {"extension": ".png", "mime": "image/png"}
+
+
+def test_fonts_needed_fetches_the_style_cyrillic_only_for_russian_text():
+    from dotlab import layers
+
+    def needed(text):
+        return api.fonts_needed({"layers": layers.encode([layers.Layer("text", text=text, font="Pirata One")])})
+    assert "RuslanDisplay-Regular.ttf" in needed("Привет")
+    assert "RuslanDisplay-Regular.ttf" not in needed("Hello")

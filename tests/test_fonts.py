@@ -98,3 +98,53 @@ def test_nothing_depends_on_system_fonts(monkeypatch):
     finally:  # don't leak the fontconfig-less results into other tests
         render.font_path.cache_clear()
         render.list_font_families.cache_clear()
+
+
+RU_SAMPLE = "Съешь же ещё этих мягких французских булок, да выпей чаю ЁЖ"
+
+
+@pytest.mark.parametrize("font", fonts.BUNDLED, ids=lambda f: f.family)
+def test_ru_flag_matches_actual_coverage(font):
+    path, _ = font.pick(False, False)
+    alphabet = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    assert all(render.covers(path, c) for c in alphabet) == font.ru
+
+
+@pytest.mark.parametrize("font", fonts.BUNDLED, ids=lambda f: f.family)
+def test_every_bundled_font_can_print_russian_in_its_own_style(font):
+    path, _ = font.pick(True, False)
+    fs = render._FontSet(path, 40, True)
+    borrowed = fonts.CYRILLIC_FALLBACK[font.category]
+    for ch in RU_SAMPLE.replace(" ", ""):
+        chosen = fs.pick(ch)
+        if font.ru or not fonts.is_cyrillic(ch):
+            continue
+        assert chosen is not fs.primary and render.covers(fs._cyrillic_path, ch), (font.family, ch)
+        assert fonts.bundled_font(borrowed).pick(True, False)[0] == fs._cyrillic_path  # a font of its own style
+    img = core.render(core.LabelSpec(text=RU_SAMPLE, font=font.family))
+    assert img.point(lambda v: 255 - v).getbbox() is not None
+
+
+def test_every_style_borrows_cyrillic_from_a_font_that_has_it():
+    for category, family in fonts.CYRILLIC_FALLBACK.items():
+        font = fonts.bundled_font(family)
+        assert font is not None and font.ru and font.category == category, category
+    assert set(fonts.CYRILLIC_FALLBACK) == {category for category, _ in fonts.categories()}
+
+
+def test_cyrillic_comes_from_the_style_and_japanese_still_from_zen_kaku():
+    path, _ = core.font_path("VT323", False)
+    fs = render._FontSet(path, 40, False)
+    assert fs.pick("Ж") is not fs.primary and fs._cyrillic_path.endswith("PressStart2P-Regular.ttf")
+    assert render.covers(fs._fallback_path, "日") and fs.pick("日") is fs._load(fs._fallback_path)
+    assert fs.pick("A") is fs.primary
+    own = render._FontSet(core.font_path("Russo One", False)[0], 40, False)
+    assert own.pick("Ж") is own.primary  # a font with Russian keeps its own
+
+
+def test_mixed_latin_and_russian_share_a_baseline():
+    path, _ = core.font_path("Orbitron", True)
+    fs = render._FontSet(path, 40, True)
+    probe = render.ImageDraw.Draw(render.Image.new("L", (1, 1)))
+    placed, _, _, _ = render._layout(probe, "ABCЖЗИDEF", fs, "left", 8)
+    assert len(placed) == 3 and len({baseline for _, _, _, baseline, _ in placed}) == 1
