@@ -51,17 +51,25 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   synthwave sun, vaporwave checkerboard floor, matrix rain, halftone, bricks, waves, zigzag, diamonds, rings, crosshatch, TV static. **Borders:** solid, double, dotted, checker, Win95 bevel, marquee lights,
   cyber panel, HUD brackets, ruler ticks. **Bars:** under-construction hazard stripes.
 - **Layers:** text, pictures, QR codes and stickers are all layers, as many as you like (up to 48). Click one on the label to
-  select it, drag to move, drag the corner to resize, arrow keys nudge and Delete removes it; drag a layer's grip in the list to restack it; the same inspector edits any
+  select it, drag to move, drag the corner (or pinch) to resize, arrow keys nudge and Delete removes it; drag a layer's grip in the list to restack it; the same inspector edits any
   of them (position, size, rotate in quarter turns, mirror, flip upside down, order, show/hide, duplicate) plus what is specific to its kind. The **Paper** entry at the
   bottom of the list holds the background, border and bars. Copies, darkness and saved **presets** are next to the Print
   button.
-- **Pictures:** drag one in, paste it (Ctrl+V) or use *+ Picture*; on a phone or tablet, *+ Photo* takes one with the camera. Its box takes the picture's shape and keeps it when resized (Shift stretches). **Pinch** the label (Ctrl+scroll with a mouse or trackpad) to zoom in up to 3× the label: its edges crop the picture, and dragging chooses what shows. Big photos are shrunk to 1600 px when added. A picture layer can fill its box, with *Crop across*/*Crop down* choosing which part shows (text over it gets a white
-  halo). Floyd–Steinberg, Atkinson (the crisp first-Mac look), ordered (Bayer) crosshatch or hard-cutoff dithering;
-  brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so the paper
-  and the layers below show through; **Remove background** does the same for a flat-colour background (a screenshot,
-  a logo on white) with one slider. Phone photos keep their orientation.
+- **Pictures:** add one with *+ Picture*, drag it onto the page or paste it (Ctrl+V); on a phone or tablet, *+ Photo*
+  takes one with the camera. Its box takes the picture's shape and keeps it when resized (Shift stretches it). To crop,
+  **pinch** the label (Ctrl+scroll with a mouse or trackpad) to zoom in, up to 3× the label, and drag to choose what
+  shows: the label's edges do the cropping. *Fill the box* crops to the box instead, with *Crop across* and *Crop down*
+  choosing the part (text over it gets a white halo). Phone photos keep their orientation; big ones are shrunk to
+  1600 px when added.
+- **Picture looks:** Floyd–Steinberg, Atkinson (the crisp first-Mac look), ordered (Bayer) crosshatch or hard-cutoff
+  dithering; brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so
+  the paper and the layers below show through; **Remove background** does the same for a flat-colour background (a
+  screenshot, a logo on white) with one slider.
+- **Stickers:** 79 one-bit stickers in seven themed groups (signs, hearts and faces, treasure and magic…), most from
+  Kenney's 1-Bit Pack, from 1× to 9×.
 - **Doodle:** freehand ink on the label with brushes, spray, outlined or filled shapes, a paint bucket, 18 dither patterns to paint with (bricks, waves, plus signs, TV static…), Shift for straight lines, squares and circles, a snap-to-grid graph paper mode, with undo and redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y).
-- **Remembers your work:** the label you were designing is back when you reopen the page with its pictures. *File → New label* starts over, and *Edit → Undo* (Ctrl+Z) takes back any change, a deleted layer or a new label included.
+- **Remembers your work:** reopen the page and the label you were designing is back, pictures included. *File → New
+  label* starts over, and *Edit → Undo* (Ctrl+Z) takes back any change, a deleted layer or a new label included.
 - **Save and share:** *Save* writes the label as a normal 1-bit **PNG** with the whole design stored inside it. Any
   image viewer or editor opens it as a picture; Dotlab opens it again for editing (*Open label*, or drop it on the
   page). *Copy image* puts the label on the clipboard, at printed size or enlarged 4×.
