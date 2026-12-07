@@ -20,6 +20,7 @@ TYPES = ("text", "image", "qr", "sticker")
 FITS = ("contain", "cover")  # an image inside its box: whole picture, or filling the box and cropped
 MAX_LAYERS = stickers.MAX_PLACED + 8  # what an older label could hold (40 stickers, a picture, a QR code, a text) with room to spare
 MIN_BOX = 8  # the smallest side a box can have, in dots
+PICTURE_ZOOM = 3  # a picture's box may be this many times the label each way: the label's edges crop it
 LIMIT = 10_000  # how far a box may be moved (and how big a stored number can be)
 
 
@@ -111,7 +112,8 @@ def _clean(raw) -> Layer | None:
         side = stickers.size(layer.name) * scale
         layer = _replace(layer, scale=scale, w=side, h=side)
     else:
-        layer = _replace(layer, w=min(W, max(MIN_BOX, layer.w)), h=min(SH, max(MIN_BOX, layer.h)))  # (a box is never bigger than the label)
+        most = PICTURE_ZOOM if layer.t == "image" else 1  # (a box is never bigger than the label, but a picture's may be: zoomed)
+        layer = _replace(layer, w=min(W * most, max(MIN_BOX, layer.w)), h=min(SH * most, max(MIN_BOX, layer.h)))
         if layer.fit not in FITS:
             layer = _replace(layer, fit="contain")
     return _replace(layer, x=min(LIMIT, max(-LIMIT, layer.x)), y=min(LIMIT, max(-LIMIT, layer.y)))

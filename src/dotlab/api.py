@@ -154,6 +154,7 @@ def options() -> str:
         "doodle": doodle.describe(),
         "defaults": asdict(spec.LabelSpec()),
         "layers": {"types": layers.TYPES, "max": layers.MAX_LAYERS, "max_scale": stickers.MAX_SCALE, "min_box": layers.MIN_BOX,
+                   "picture_zoom": layers.PICTURE_ZOOM,
                    "defaults": {t: asdict(layers.Layer(t)) for t in layers.TYPES}},
         "export": {"scales": [[s, spec.export_size_name(s)] for s in spec.EXPORT_SCALES], "extension": ".png"},
         "app": {"name": "Dotlab", "version": __version__, "repo_url": about.REPO_URL,

@@ -679,6 +679,42 @@ def _orient(img: Image.Image, layer: layers.Layer) -> Image.Image:
     return _turn(img, layer.rot)
 
 
+def _zoomed(layer: layers.Layer) -> bool:
+    """Is this a picture bigger than the label (zoomed in)? Then only the part that shows is made. Not when pixelated:
+    its blocks are laid out over the whole picture (and it is cheap anyway: the work happens at the low resolution)."""
+    return layer.t == "image" and bool(layer.path) and (layer.w > W or layer.h > SH) and layer.pixelate <= 1
+
+
+def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int) -> None:
+    """A picture layer bigger than the label: only the part of it that lands on the label is toned and dithered (a picture
+    zoomed to 3x the label is 9x the dots, and the Atkinson dither is a Python loop). The dots are the ones the whole
+    picture would give (tested): it is placed exactly as `_compose_layers` places a picture, the part is worked out in
+    the picture's own (unturned) frame, and its corner is moved back to a whole dither cell. Atkinson is the exception:
+    its error spreads from the picture's own corner, so the part starts it afresh at the label's edge (the same in the
+    preview and the print, and not visible as a seam: the edge is the label's)."""
+    x, y, w, h = layer.x, layer.y, layer.w, layer.h
+    spec, cover = layer.picture(), layer.fit == "cover"
+    try:
+        whole = imaging.fitted(spec, (cw, ch), cover)
+    except FileNotFoundError:
+        raise PrinterError(f"The image file is missing: {spec.image_path}") from None
+    except (OSError, UnidentifiedImageError):
+        raise PrinterError(f"Couldn't read {spec.image_path}: it isn't a picture file this app can open.") from None
+    fw, fh = whole.size
+    tw, th = (fh, fw) if layer.rot in (90, 270) else (fw, fh)  # its size once turned
+    tx, ty = x + (w - tw) // 2, y + (h - th) // 2  # where it goes on the label (centred, as the usual path does)
+    a, c, b, d = max(0, -tx), max(0, -ty), min(tw, W - tx), min(th, SH - ty)  # what shows, in the turned picture
+    if b <= a or d <= c:
+        return
+    rect = {0: (a, c, b, d), 90: (c, fh - b, d, fh - a), 180: (fw - b, fh - d, fw - a, fh - c),
+            270: (fw - d, a, fw - c, b)}[layer.rot]  # the same, before the quarter turn
+    u0, v0, u1, v1 = rect = imaging.aligned(rect, spec)
+    src = imaging.finish(whole.crop(rect), spec)
+    solid = _picture_mask(spec, (cw, ch), cover=cover)
+    at = {0: (u0, v0), 90: (fh - v1, u0), 180: (fw - u1, fh - v1), 270: (v0, fw - u1)}[layer.rot]
+    img.paste(_turn(src, layer.rot), (tx + at[0], ty + at[1]), None if solid is None else _turn(solid.crop(rect), layer.rot))
+
+
 def _compose_layers(spec: LabelSpec) -> Image.Image:
     """Background, then each layer bottom to top. The frame (hazard bars and border) is drawn just before the first sticker
     layer, or after the last layer when there is none: so it is over pictures, QR codes and text, and under stickers."""
@@ -706,7 +742,10 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
             framed = True
         x, y, w, h = layer.x, layer.y, layer.w, layer.h
         cw, ch = (h, w) if layer.rot in (90, 270) else (w, h)  # the layer's own size, before it is turned
-        if layer.t == "image" and layer.path:
+        if _zoomed(layer):  # bigger than the label: only what shows is made
+            _paste_picture_part(img, layer, cw, ch)
+            backdrop = backdrop or layer.fit == "cover"
+        elif layer.t == "image" and layer.path:
             cover = layer.fit == "cover"
             src = _turn(_picture(layer.picture(), (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
             solid = _picture_mask(layer.picture(), (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below

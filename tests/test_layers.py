@@ -229,9 +229,37 @@ def test_one_missing_picture_does_not_take_the_others_out_of_the_saved_preview(p
     assert 0 in set(preview.crop((0, 0, 100, 100)).tobytes())  # the picture that is there is in the file's own picture
 
 
-def test_a_box_cannot_be_bigger_than_the_label():
-    got = layers.parse('[{"t":"image","w":10000,"h":10000,"fit":"cover"}]')[0]
-    assert (got.w, got.h) == (spec.W, spec.SH)
+def test_a_box_cannot_be_bigger_than_the_label_but_a_picture_can_be_zoomed_past_it():
+    text = layers.parse('[{"t":"text","w":10000,"h":10000}]')[0]
+    assert (text.w, text.h) == (spec.W, spec.SH)
+    picture = layers.parse('[{"t":"image","w":10000,"h":10000,"fit":"cover"}]')[0]
+    assert (picture.w, picture.h) == (spec.W * layers.PICTURE_ZOOM, spec.SH * layers.PICTURE_ZOOM)
+
+
+@pytest.mark.parametrize("rot", [0, 90, 180, 270])
+@pytest.mark.parametrize("fit, dither, threshold, pixelate, mirror", [
+    ("contain", "floyd", None, 0, False), ("cover", "floyd", None, 0, True), ("cover", "bayer8", None, 0, False),
+    ("contain", "bayer4", None, 3, True), ("cover", "floyd", 140, 0, False), ("contain", "floyd", None, 5, False)])
+def test_a_zoomed_picture_has_the_dots_the_whole_picture_would_have(  # (pixelated ones take the whole path: still checked)
+tmp_path, monkeypatch, rot, fit, dither, threshold, pixelate, mirror):
+    from PIL import Image, ImageDraw
+
+    from dotlab import imaging, render
+
+    source = tmp_path / "p.png"
+    img = Image.linear_gradient("L").resize((300, 170)).convert("RGBA")
+    ImageDraw.Draw(img).ellipse((40, 30, 200, 150), fill=(0, 0, 0, 0))  # a see-through hole: the mask is cut the same way
+    img.save(source)
+    path = imaging.adopt(source, "p.png")
+    for box in ((-301, -97, 1001, 571), (37, 11, 700, 400), (-500, 100, 600, 300)):  # off every edge, and off two
+        layer = layers.Layer("image", *box, path=path, fit=fit, dither=dither, threshold=threshold, pixelate=pixelate,
+                             mirror=mirror, rot=rot)
+        label = core.LabelSpec(layers=layers.encode([layer]))
+        fast = render.label_bitmap(label)  # what prints (the gap rows under the sticker never do)
+        monkeypatch.setattr(render, "_zoomed", lambda layer: False)  # the whole picture, cut by the label's edges
+        whole = render.label_bitmap(label)
+        monkeypatch.undo()
+        assert fast.tobytes() == whole.tobytes(), box
 
 
 # --- rotate and flip ----------------------------------------------------------------------------------------------------------

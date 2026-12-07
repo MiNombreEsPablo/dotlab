@@ -55,7 +55,7 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   of them (position, size, rotate in quarter turns, mirror, flip upside down, order, show/hide, duplicate) plus what is specific to its kind. The **Paper** entry at the
   bottom of the list holds the background, border and bars. Copies, darkness and saved **presets** are next to the Print
   button.
-- **Pictures:** drag one in, paste it (Ctrl+V) or use *+ Picture*; on a phone or tablet, *+ Photo* takes one with the camera. Its box takes the picture's shape and keeps it when resized (Shift stretches). Big photos are shrunk to 1600 px when added. A picture layer can fill its box, with *Crop across*/*Crop down* choosing which part shows (text over it gets a white
+- **Pictures:** drag one in, paste it (Ctrl+V) or use *+ Picture*; on a phone or tablet, *+ Photo* takes one with the camera. Its box takes the picture's shape and keeps it when resized (Shift stretches). **Pinch** the label (Ctrl+scroll with a mouse or trackpad) to zoom in up to 3× the label: its edges crop the picture, and dragging chooses what shows. Big photos are shrunk to 1600 px when added. A picture layer can fill its box, with *Crop across*/*Crop down* choosing which part shows (text over it gets a white
   halo). Floyd–Steinberg, Atkinson (the crisp first-Mac look), ordered (Bayer) crosshatch or hard-cutoff dithering;
   brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so the paper
   and the layers below show through; **Remove background** does the same for a flat-colour background (a screenshot,

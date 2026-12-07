@@ -171,12 +171,31 @@ def process(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False
     With `pixelate` the tone and dither happen at the low resolution and the dots are then enlarged, so the pattern
     itself turns chunky (the look of 90s handheld cameras) instead of staying one dot wide inside each block.
     """
+    return finish(_fitted(spec, box, cover), spec)
+
+
+def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:
     gray = load_gray(spec.image_path)
     img = ImageOps.fit(gray, box, centering=crop_centre(spec)) if cover else ImageOps.contain(gray, box)
     if spec.mirror:
         img = ImageOps.mirror(img)
     if spec.flip:
         img = ImageOps.flip(img)
+    return img
+
+
+def aligned(rect: tuple[int, int, int, int], spec) -> tuple[int, int, int, int]:
+    """`rect` of a fitted picture with its left and top moved back to a whole dither cell (8 dots, times the pixelate
+    block), so a part made on its own has exactly the pattern the whole picture would have there."""
+    cell = 8 * max(1, spec.pixelate)
+    return (rect[0] // cell * cell, rect[1] // cell * cell, rect[2], rect[3])
+
+
+fitted = _fitted  # the picture fitted in its box, mirrored and flipped (then `finish` makes it dots)
+
+
+def finish(img: Image.Image, spec) -> Image.Image:
+    """Pixelate, tone, invert and dither a fitted picture."""
     block = max(1, spec.pixelate)
     size = img.size
     if block > 1:

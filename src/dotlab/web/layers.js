@@ -69,6 +69,8 @@ export function createLayersWidget(options, hooks) {
   const { width: W, sticker_height: SH, margin: MARGIN } = options.geometry;
   const layerFields = options.form.layer_fields;
   const stickerSide = (item) => (options.stickers[item.name] ? options.stickers[item.name].rows.length * item.scale : 24 * item.scale);
+  const ZOOM = options.layers.picture_zoom || 1; // a picture's box may be this many times the label: the label's edges crop it
+  const maxSize = (item) => (item.t === "image" ? [W * ZOOM, SH * ZOOM] : [W, SH]);
   const sizeOf = (item) => (item.t === "sticker" ? [stickerSide(item), stickerSide(item)] : [item.w, item.h]);
 
   let items = []; // bottom to top; each has every property of its type (defaults filled in)
@@ -318,6 +320,11 @@ export function createLayersWidget(options, hooks) {
     tool("Duplicate", "Copy this layer", duplicate, items.length >= max);
     tool("Delete", "Remove this layer", remove);
     inspector.append(el("h3", { className: "inspector-title" }, KINDS[item.t]), ...rows, footer);
+    if (item.t === "image") {
+      inspector.insertBefore(el("p", { className: "needs-hint" },
+        "Pinch the label (Ctrl+scroll with a mouse) to zoom: the label's edges crop the picture, and dragging chooses what shows."),
+      inspector.children[1]);
+    }
     refreshRules();
     const font = controls.get("font");
     if (font && font.input) dropFonts = hooks.fonts(font.input) || null;
@@ -346,6 +353,11 @@ export function createLayersWidget(options, hooks) {
       syncBox();
     }
     item.rot = Number(item.rot) || 0; // (a choice's value is text)
+    const [mw, mh] = maxSize(item); // (the Width and Height boxes go up to a zoomed picture's size)
+    if (item.w > mw || item.h > mh) {
+      [item.w, item.h] = [Math.min(item.w, mw), Math.min(item.h, mh)];
+      syncBox();
+    }
     if ((item.rot / 90) % 2 !== (turned / 90) % 2) swapBox(item); // a quarter turn turns the box too
     if (item.t === "sticker") [item.w, item.h] = sizeOf(item);
     refreshRules();
@@ -375,6 +387,13 @@ export function createLayersWidget(options, hooks) {
   function swapBox(item) { // a quarter turn about the box's centre: wide becomes tall (a sticker is square: nothing to do)
     if (item.t === "sticker") return;
     const [cx, cy] = [item.x + item.w / 2, item.y + item.h / 2];
+    if (item.w > W || item.h > SH) { // a zoomed picture turns about its centre as it is, cropped by the label
+      const [mw, mh] = maxSize(item);
+      [item.w, item.h] = [Math.min(item.h, mw), Math.min(item.w, mh)];
+      placeOnLabel(item, Math.round(cx - item.w / 2), Math.round(cy - item.h / 2));
+      syncBox();
+      return;
+    }
     const room = area(); // (a turned box stays inside the frame: a wide box turned would otherwise run under the bars)
     [item.w, item.h] = [clamp(item.h, minBox, room.w), clamp(item.w, minBox, room.h)];
     item.x = clamp(Math.round(cx - item.w / 2), room.x, room.x + room.w - item.w);
@@ -429,10 +448,13 @@ export function createLayersWidget(options, hooks) {
     if (!item) return;
     handle.title = keepsShape(item) ? "Drag to resize (Shift changes the shape)" : "Drag to resize (Shift keeps the shape)";
     const [w, h] = sizeOf(item);
-    frame.style.left = `${(item.x / W) * 100}%`;
-    frame.style.top = `${(item.y / SH) * 100}%`;
-    frame.style.width = `${(w / W) * 100}%`;
-    frame.style.height = `${(h / SH) * 100}%`;
+    // drawn where it is on the label: a picture zoomed past the edges would put its outline and handle out of reach
+    const [x0, y0] = [Math.max(0, item.x), Math.max(0, item.y)];
+    const [x1, y1] = [Math.min(W, item.x + w), Math.min(SH, item.y + h)];
+    frame.style.left = `${(x0 / W) * 100}%`;
+    frame.style.top = `${(y0 / SH) * 100}%`;
+    frame.style.width = `${(Math.max(0, x1 - x0) / W) * 100}%`;
+    frame.style.height = `${(Math.max(0, y1 - y0) / SH) * 100}%`;
   }
 
   const at = (event) => {
@@ -461,12 +483,50 @@ export function createLayersWidget(options, hooks) {
     item.y = clamp(y, KEEP - h, SH - KEEP);
   }
 
+  // Zoom: two fingers pinch the selected layer (and move it with them), or Ctrl+scroll (a trackpad pinch sends that) does
+  // it about the pointer. A picture can grow past the label: its edges crop it. The point under the fingers stays put.
+  function zoom(item, start, factor, from, to) {
+    if (item.t === "sticker") {
+      const scale = clamp(Math.round(start.scale * factor), 1, options.layers.max_scale);
+      const side = stickerSide({ ...start, scale });
+      item.scale = scale;
+      [item.w, item.h] = [side, side];
+      placeOnLabel(item, Math.round(to[0] - side / 2), Math.round(to[1] - side / 2));
+      return;
+    }
+    const [mw, mh] = maxSize(item);
+    const f = clamp(factor, Math.max(minBox / start.w, minBox / start.h), Math.min(mw / start.w, mh / start.h));
+    item.w = Math.round(start.w * f);
+    item.h = Math.round(start.h * f);
+    placeOnLabel(item, Math.round(to[0] - (from[0] - start.x) * f), Math.round(to[1] - (from[1] - start.y) * f));
+  }
+  const fingers = new Map(); // pointerId -> where it is (in dots), while down
+  let pinch = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]; };
+  overlay.addEventListener("wheel", (event) => {
+    const item = items[selected];
+    if (!event.ctrlKey || !item) return; // (a plain scroll scrolls the page)
+    event.preventDefault();
+    const point = at(event);
+    zoom(item, { ...item }, Math.exp(-event.deltaY * 0.01), point, point);
+    syncBox();
+    emitLight();
+  }, { passive: false });
+
   let drag = null;
   overlay.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
     overlay.focus({ preventScroll: true });
     try { overlay.setPointerCapture(event.pointerId); } catch (_) { /* a synthetic event */ }
+    fingers.set(event.pointerId, at(event));
+    if (fingers.size === 2 && items[selected]) { // a second finger: the drag becomes a pinch
+      const [distance, middle] = spread();
+      drag = null;
+      pinch = { distance: Math.max(1, distance), middle, item: items[selected], start: { ...items[selected] } };
+      return;
+    }
+    if (fingers.size > 1) return;
     const [x, y] = at(event);
     if (event.target === handle && items[selected]) {
       drag = { mode: "resize", x, y, item: items[selected], start: { ...items[selected] } };
@@ -477,6 +537,15 @@ export function createLayersWidget(options, hooks) {
     if (hit >= 0) drag = { mode: "move", x, y, item: items[hit], start: { ...items[hit] } };
   });
   overlay.addEventListener("pointermove", (event) => {
+    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, at(event));
+    if (pinch) {
+      if (fingers.size < 2) return;
+      const [distance, middle] = spread();
+      zoom(pinch.item, pinch.start, distance / pinch.distance, pinch.middle, middle);
+      syncBox();
+      emitLight();
+      return;
+    }
     if (!drag) {
       overlay.style.cursor = pick(...at(event)) >= 0 ? "move" : "";
       return;
@@ -492,17 +561,23 @@ export function createLayersWidget(options, hooks) {
       [item.w, item.h] = sizeOf(item);
     } else if (keepsShape(item) !== event.shiftKey) { // (Shift swaps: keeps a text box's shape, frees a picture's)
       const ratio = start.h / start.w;
+      const [mw, mh] = maxSize(item);
       const grow = Math.abs(dx) >= Math.abs(dy) / ratio ? dx : dy / ratio; // follow whichever way the pointer went further
-      item.w = clamp(Math.round(start.w + grow), minBox, Math.min(W, SH / ratio));
-      item.h = clamp(Math.round(item.w * ratio), minBox, SH);
+      item.w = clamp(Math.round(start.w + grow), minBox, Math.min(mw, mh / ratio));
+      item.h = clamp(Math.round(item.w * ratio), minBox, mh);
     } else {
-      item.w = clamp(start.w + dx, minBox, W);
-      item.h = clamp(start.h + dy, minBox, SH);
+      const [mw, mh] = maxSize(item);
+      item.w = clamp(start.w + dx, minBox, mw);
+      item.h = clamp(start.h + dy, minBox, mh);
     }
     syncBox();
     emitLight();
   });
-  const release = () => { drag = null; };
+  const release = (event) => {
+    fingers.delete(event.pointerId);
+    if (pinch && fingers.size < 2) pinch = null; // (the finger left behind doesn't start a drag: the layer would jump)
+    drag = null;
+  };
   overlay.addEventListener("pointerup", release);
   overlay.addEventListener("pointercancel", release);
   overlay.addEventListener("keydown", (event) => {

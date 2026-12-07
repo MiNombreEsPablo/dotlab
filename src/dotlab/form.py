@@ -115,8 +115,8 @@ LAYER_FIELDS = (
     Field("flip", "toggle", "Upside down", ORIENT, row="Flip", tip="Top to bottom"),
     Field("x", "number", "Left", BOX, row="Position", minimum=-spec.W, maximum=spec.W),
     Field("y", "number", "Top", BOX, row="Position", minimum=-spec.SH, maximum=spec.SH),
-    Field("w", "number", "Width", BOX, row="Size", minimum=layers.MIN_BOX, maximum=spec.W),
-    Field("h", "number", "Height", BOX, row="Size", minimum=layers.MIN_BOX, maximum=spec.SH),
+    Field("w", "number", "Width", BOX, row="Size", minimum=layers.MIN_BOX, maximum=spec.W * layers.PICTURE_ZOOM),  # (a picture may be
+    Field("h", "number", "Height", BOX, row="Size", minimum=layers.MIN_BOX, maximum=spec.SH * layers.PICTURE_ZOOM),  # bigger than the label)
     Field("text", "textarea", "Text", "text"),
     Field("font", "choice", "Font", "text", choices=_font_choices()),
     Field("bold", "toggle", "Bold", "text", row="Style"),
