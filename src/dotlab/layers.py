@@ -33,6 +33,7 @@ class Layer:
     h: int = SH
     hidden: bool = False
     rot: int = 0  # turned clockwise this many degrees (0, 90, 180, 270): the box is the layer as it lies on the label
+    tilt: int = 0  # then turned clockwise this many more degrees (-45..45) about the box's centre: the box is drawn tilted
     mirror: bool = False  # left-right (any layer; a picture does it before dithering)
     flip: bool = False  # top-bottom
     # text
@@ -105,6 +106,9 @@ def _clean(raw) -> Layer | None:
             values[name] = value
     layer = Layer(**values)
     layer = _replace(layer, rot=round(layer.rot / 90) * 90 % 360)  # (quarter turns only: anything else is the nearest)
+    if not -45 <= layer.tilt <= 45:  # a tilt past 45° is a quarter turn plus a smaller tilt
+        quarters = round(layer.tilt / 90)
+        layer = _replace(layer, rot=(layer.rot + quarters * 90) % 360, tilt=max(-45, min(45, layer.tilt - quarters * 90)))
     if layer.t == "sticker":
         if layer.name not in stickers.STICKERS:
             return None

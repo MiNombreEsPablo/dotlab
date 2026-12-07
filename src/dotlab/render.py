@@ -692,6 +692,51 @@ def _zoomed(layer: layers.Layer) -> bool:
     return layer.t == "image" and bool(layer.path) and (layer.w > W or layer.h > SH) and layer.pixelate <= 1
 
 
+def _fitted_picture(spec, box: tuple[int, int], cover: bool) -> Image.Image:
+    """`imaging.fitted` with failures turned into messages (as `_picture`)."""
+    try:
+        return imaging.fitted(spec, box, cover)
+    except FileNotFoundError:
+        raise PrinterError(f"The image file is missing: {spec.image_path}") from None
+    except (OSError, UnidentifiedImageError):
+        raise PrinterError(f"Couldn't read {spec.image_path}: it isn't a picture file this app can open.") from None
+
+
+def _tilted(img: Image.Image, tilt: int, fill: int) -> Image.Image:
+    """`img` turned `tilt` degrees clockwise about its centre, grown to hold it all, pure black and white again (smooth
+    resampling then a 50 % cut: straighter edges than nearest-neighbour gives)."""
+    return img.convert("L").rotate(-tilt, Image.Resampling.BICUBIC, expand=True, fillcolor=fill).point(_BINARY)
+
+
+def _paste_tilted(img: Image.Image, value: Image.Image, alpha: Image.Image, at: tuple[int, int], tilt: int) -> None:
+    """Paste `value` through `alpha` at `at`, turned `tilt` degrees about its own centre (which stays where it was)."""
+    if not tilt:
+        img.paste(value, at, alpha)
+        return
+    turned, mask = _tilted(value, tilt, 255), _tilted(alpha, tilt, 0)
+    cx, cy = at[0] + value.width / 2, at[1] + value.height / 2
+    img.paste(turned, (round(cx - turned.width / 2), round(cy - turned.height / 2)), mask)
+
+
+def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int) -> None:
+    """A tilted picture: its gray is turned before it is toned and dithered, so the dots are as clean as an upright
+    picture's (turning dots afterwards would break the dither pattern up). Only the part that lands on the label is
+    dithered, as with a zoomed one."""
+    spec, cover = layer.picture(), layer.fit == "cover"
+    gray = _turn(_fitted_picture(spec, (cw, ch), cover), layer.rot)
+    solid = _picture_mask(spec, (cw, ch), cover=cover)
+    solid = _turn(solid, layer.rot) if solid is not None else Image.new("L", gray.size, 255)
+    gray = gray.rotate(-layer.tilt, Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+    solid = _tilted(solid, layer.tilt, 0)
+    tx = round(layer.x + layer.w / 2 - gray.width / 2)
+    ty = round(layer.y + layer.h / 2 - gray.height / 2)
+    a, c, b, d = max(0, -tx), max(0, -ty), min(gray.width, W - tx), min(gray.height, SH - ty)
+    if b <= a or d <= c:
+        return
+    rect = imaging.aligned((a, c, b, d), spec)
+    img.paste(imaging.finish(gray.crop(rect), spec), (tx + rect[0], ty + rect[1]), solid.crop(rect))
+
+
 def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int) -> None:
     """A picture layer bigger than the label: only the part of it that lands on the label is toned and dithered (a picture
     zoomed to 3x the label is 9x the dots, and the Atkinson dither is a Python loop). The dots are the ones the whole
@@ -701,12 +746,7 @@ def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int)
     preview and the print, and not visible as a seam: the edge is the label's)."""
     x, y, w, h = layer.x, layer.y, layer.w, layer.h
     spec, cover = layer.picture(), layer.fit == "cover"
-    try:
-        whole = imaging.fitted(spec, (cw, ch), cover)
-    except FileNotFoundError:
-        raise PrinterError(f"The image file is missing: {spec.image_path}") from None
-    except (OSError, UnidentifiedImageError):
-        raise PrinterError(f"Couldn't read {spec.image_path}: it isn't a picture file this app can open.") from None
+    whole = _fitted_picture(spec, (cw, ch), cover)
     fw, fh = whole.size
     tw, th = (fh, fw) if layer.rot in (90, 270) else (fw, fh)  # its size once turned
     tx, ty = x + (w - tw) // 2, y + (h - th) // 2  # where it goes on the label (centred, as the usual path does)
@@ -749,7 +789,10 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
             framed = True
         x, y, w, h = layer.x, layer.y, layer.w, layer.h
         cw, ch = (h, w) if layer.rot in (90, 270) else (w, h)  # the layer's own size, before it is turned
-        if _zoomed(layer):  # bigger than the label: only what shows is made
+        if layer.t == "image" and layer.path and layer.tilt:  # turned before it is dithered
+            _paste_tilted_picture(img, layer, cw, ch)
+            backdrop = backdrop or layer.fit == "cover"
+        elif _zoomed(layer):  # bigger than the label: only what shows is made
             _paste_picture_part(img, layer, cw, ch)
             backdrop = backdrop or layer.fit == "cover"
         elif layer.t == "image" and layer.path:
@@ -762,8 +805,8 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
         elif layer.t == "qr" and layer.data:
             qimg = _orient(_qr_image(layer.data, min(w, h)), layer)
             qx, qy = x + (w - qimg.width) // 2, y + (h - qimg.height) // 2
-            draw.rectangle([qx - 4, qy - 4, qx + qimg.width + 3, qy + qimg.height + 3], fill=255)  # quiet zone
-            img.paste(qimg, (qx, qy))
+            framed_qr = ImageOps.expand(qimg, 4, fill=255)  # with its quiet zone
+            _paste_tilted(img, framed_qr, Image.new("L", framed_qr.size, 255), (qx - 4, qy - 4), layer.tilt)
         elif layer.t == "text" and layer.text:
             align = _pick(layer.align, ALIGNMENTS, "center")
             valign = _pick(layer.valign, VALIGNMENTS, "middle")
@@ -779,9 +822,10 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
                   {"top": 0, "middle": (ch - value.height) // 2, "bottom": ch - value.height}[valign])
             sheet.paste(ImageOps.invert(value) if layer.invert else value, at)  # invert: white letters (a halo turns black)
             cover_alpha.paste(alpha, at)
-            img.paste(_orient(sheet, layer), (x, y), _orient(cover_alpha, layer))  # ... then mirrored, flipped and turned as a whole
+            _paste_tilted(img, _orient(sheet, layer), _orient(cover_alpha, layer), (x, y), layer.tilt)  # ... then mirrored, flipped and turned as a whole
         elif layer.t == "sticker" and layer.name:
-            img.paste(255 if layer.invert else 0, (x, y), _orient(stickers.mask(layer.name, layer.scale), layer))
+            mask = _orient(stickers.mask(layer.name, layer.scale), layer)
+            _paste_tilted(img, Image.new("L", mask.size, 255 if layer.invert else 0), mask, (x, y), layer.tilt)
     if not framed:
         frame()
     return img

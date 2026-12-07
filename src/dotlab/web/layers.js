@@ -18,6 +18,12 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+// [x, y] turned `degrees` clockwise (on the label, where y goes down) about `centre`
+const turnAbout = ([x, y], [cx, cy], degrees) => {
+  if (!degrees) return [x, y];
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+};
 const PAPER = -2;
 const NONE = -1;
 const KINDS = { text: "Text", image: "Picture", qr: "QR code", sticker: "Sticker" };
@@ -322,7 +328,7 @@ export function createLayersWidget(options, hooks) {
     inspector.append(el("h3", { className: "inspector-title" }, KINDS[item.t]), ...rows, footer);
     if (item.t === "image") {
       inspector.insertBefore(el("p", { className: "needs-hint" },
-        "Pinch the label (Ctrl+scroll with a mouse) to zoom: the label's edges crop the picture, and dragging chooses what shows."),
+        "Pinch the label (Ctrl+scroll with a mouse) to zoom: the label's edges crop the picture, and dragging chooses what shows. Twist two fingers (Alt+scroll) to turn it."),
       inspector.children[1]);
     }
     refreshRules();
@@ -353,6 +359,7 @@ export function createLayersWidget(options, hooks) {
       syncBox();
     }
     item.rot = Number(item.rot) || 0; // (a choice's value is text)
+    item.tilt = Number(item.tilt) || 0;
     const [mw, mh] = maxSize(item); // (the Width and Height boxes go up to a zoomed picture's size)
     if (item.w > mw || item.h > mh) {
       [item.w, item.h] = [Math.min(item.w, mw), Math.min(item.h, mh)];
@@ -367,7 +374,8 @@ export function createLayersWidget(options, hooks) {
     if (!inspectorControls) return;
     const item = items[selected];
     for (const [name, control] of inspectorControls.controls) {
-      if (["x", "y", "w", "h", "scale"].includes(name)) control.set(item[name]);
+      if (["x", "y", "w", "h", "scale", "tilt"].includes(name)) control.set(item[name]);
+      if (name === "rot") control.set(String(item.rot));
     }
   }
 
@@ -449,8 +457,11 @@ export function createLayersWidget(options, hooks) {
     handle.title = keepsShape(item) ? "Drag to resize (Shift changes the shape)" : "Drag to resize (Shift keeps the shape)";
     const [w, h] = sizeOf(item);
     // drawn where it is on the label: a picture zoomed past the edges would put its outline and handle out of reach
-    const [x0, y0] = [Math.max(0, item.x), Math.max(0, item.y)];
-    const [x1, y1] = [Math.min(W, item.x + w), Math.min(SH, item.y + h)];
+    // (a tilted box is drawn whole, tilted with the layer)
+    const tilt = item.tilt || 0;
+    const [x0, y0] = tilt ? [item.x, item.y] : [Math.max(0, item.x), Math.max(0, item.y)];
+    const [x1, y1] = tilt ? [item.x + w, item.y + h] : [Math.min(W, item.x + w), Math.min(SH, item.y + h)];
+    frame.style.transform = tilt ? `rotate(${tilt}deg)` : "";
     frame.style.left = `${(x0 / W) * 100}%`;
     frame.style.top = `${(y0 / SH) * 100}%`;
     frame.style.width = `${(Math.max(0, x1 - x0) / W) * 100}%`;
@@ -464,11 +475,12 @@ export function createLayersWidget(options, hooks) {
   // a layer that shows nothing yet (no text, no QR data, no picture) isn't grabbed from the label unless it is the selected
   // one: an empty text box covering the label would otherwise catch every tap on blank paper and move something invisible
   const showsNothing = (item) => (item.t === "text" && !item.text.trim()) || (item.t === "qr" && !item.data.trim()) || (item.t === "image" && !item.path);
-  function pick(x, y) { // the smallest visible layer under the point (a text box can cover the whole label); on a tie the top one
+  function pick(px, py) { // the smallest visible layer under the point (a text box can cover the whole label); on a tie the top one
     let best = -1;
     let bestArea = Infinity;
     items.forEach((item, i) => {
       const [w, h] = sizeOf(item);
+      const [x, y] = turnAbout([px, py], [item.x + w / 2, item.y + h / 2], -(item.tilt || 0)); // (in the box's own frame)
       if (item.hidden || (i !== selected && showsNothing(item)) || x < item.x || y < item.y || x >= item.x + w || y >= item.y + h) return;
       if (w * h <= bestArea) [best, bestArea] = [i, w * h];
     });
@@ -485,30 +497,56 @@ export function createLayersWidget(options, hooks) {
 
   // Zoom: two fingers pinch the selected layer (and move it with them), or Ctrl+scroll (a trackpad pinch sends that) does
   // it about the pointer. A picture can grow past the label: its edges crop it. The point under the fingers stays put.
-  function zoom(item, start, factor, from, to) {
+  // Twisting the fingers turns it too (a quarter turn and a tilt), about the same point; it lands on straight (or on a
+  // quarter turn) when it comes within TWIST_SNAP degrees of one.
+  const TWIST_SNAP = 4;
+  function zoom(item, start, factor, from, to, twist = 0) {
+    let turned = 0;
+    if (twist) {
+      const before = start.rot + (start.tilt || 0);
+      let total = before + twist;
+      const straight = Math.round(total / 90) * 90;
+      if (Math.abs(total - straight) <= TWIST_SNAP) total = straight;
+      turned = total - before;
+      item.rot = ((straight % 360) + 360) % 360;
+      item.tilt = Math.round(total - straight);
+    }
+    const across = item.t !== "sticker" && (item.rot / 90) % 2 !== (start.rot / 90) % 2; // a quarter turn swaps the box's sides
+    const [sw, sh] = sizeOf(start);
+    const centre = [start.x + sw / 2, start.y + sh / 2];
     if (item.t === "sticker") {
       const scale = clamp(Math.round(start.scale * factor), 1, options.layers.max_scale);
-      const side = stickerSide({ ...start, scale });
       item.scale = scale;
-      [item.w, item.h] = [side, side];
-      placeOnLabel(item, Math.round(to[0] - side / 2), Math.round(to[1] - side / 2));
-      return;
+      [item.w, item.h] = [stickerSide({ ...start, scale }), stickerSide({ ...start, scale })];
+    } else {
+      const [mw, mh] = maxSize(item);
+      const [lw, lh] = across ? [mh, mw] : [mw, mh]; // (the limits of the box before its sides swap)
+      const f = clamp(factor, Math.max(minBox / start.w, minBox / start.h), Math.min(lw / start.w, lh / start.h));
+      [item.w, item.h] = across ? [Math.round(start.h * f), Math.round(start.w * f)] : [Math.round(start.w * f), Math.round(start.h * f)];
     }
-    const [mw, mh] = maxSize(item);
-    const f = clamp(factor, Math.max(minBox / start.w, minBox / start.h), Math.min(mw / start.w, mh / start.h));
-    item.w = Math.round(start.w * f);
-    item.h = Math.round(start.h * f);
-    placeOnLabel(item, Math.round(to[0] - (from[0] - start.x) * f), Math.round(to[1] - (from[1] - start.y) * f));
+    const f = item.t === "sticker" ? item.w / sw : (across ? item.h / start.w : item.w / start.w);
+    const [cx, cy] = turnAbout([to[0] + (centre[0] - from[0]) * f, to[1] + (centre[1] - from[1]) * f], to, turned);
+    placeOnLabel(item, Math.round(cx - item.w / 2), Math.round(cy - item.h / 2));
   }
   const fingers = new Map(); // pointerId -> where it is (in dots), while down
   let pinch = null;
-  const spread = () => { const [a, b] = [...fingers.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]]; };
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return [Math.hypot(a[0] - b[0], a[1] - b[1]), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI];
+  };
+  const twistSince = (from, now) => ((((now - from) % 360) + 540) % 360) - 180; // degrees clockwise, -180..180
   overlay.addEventListener("wheel", (event) => {
     const item = items[selected];
-    if (!event.ctrlKey || !item) return; // (a plain scroll scrolls the page)
+    if (!(event.ctrlKey || event.altKey) || !item) return; // (a plain scroll scrolls the page)
     event.preventDefault();
     const point = at(event);
-    zoom(item, { ...item }, Math.exp(-event.deltaY * 0.01), point, point);
+    if (event.altKey) { // Alt+scroll turns it about its centre, 5° a notch
+      const [w, h] = sizeOf(item);
+      const centre = [item.x + w / 2, item.y + h / 2];
+      zoom(item, { ...item }, 1, centre, centre, Math.sign(event.deltaY || event.deltaX) * 5);
+    } else {
+      zoom(item, { ...item }, Math.exp(-event.deltaY * 0.01), point, point);
+    }
     syncBox();
     emitLight();
   }, { passive: false });
@@ -521,9 +559,9 @@ export function createLayersWidget(options, hooks) {
     try { overlay.setPointerCapture(event.pointerId); } catch (_) { /* a synthetic event */ }
     fingers.set(event.pointerId, at(event));
     if (fingers.size === 2 && items[selected]) { // a second finger: the drag becomes a pinch
-      const [distance, middle] = spread();
+      const [distance, middle, angle] = spread();
       drag = null;
-      pinch = { distance: Math.max(1, distance), middle, item: items[selected], start: { ...items[selected] } };
+      pinch = { distance: Math.max(1, distance), middle, angle, item: items[selected], start: { ...items[selected] } };
       return;
     }
     if (fingers.size > 1) return;
@@ -533,6 +571,10 @@ export function createLayersWidget(options, hooks) {
       return;
     }
     const hit = pick(x, y);
+    if (hit < 0 && items[selected]) { // blank paper: deselect when the finger lifts, unless a second one makes it a pinch
+      drag = { mode: "deselect" }; // (two fingers either side of a thin layer are on the paper, not on it)
+      return;
+    }
     if (hit !== selected) select(hit >= 0 ? hit : PAPER);
     if (hit >= 0) drag = { mode: "move", x, y, item: items[hit], start: { ...items[hit] } };
   });
@@ -540,8 +582,8 @@ export function createLayersWidget(options, hooks) {
     if (fingers.has(event.pointerId)) fingers.set(event.pointerId, at(event));
     if (pinch) {
       if (fingers.size < 2) return;
-      const [distance, middle] = spread();
-      zoom(pinch.item, pinch.start, distance / pinch.distance, pinch.middle, middle);
+      const [distance, middle, angle] = spread();
+      zoom(pinch.item, pinch.start, distance / pinch.distance, pinch.middle, middle, twistSince(pinch.angle, angle));
       syncBox();
       emitLight();
       return;
@@ -550,9 +592,11 @@ export function createLayersWidget(options, hooks) {
       overlay.style.cursor = pick(...at(event)) >= 0 ? "move" : "";
       return;
     }
+    if (drag.mode === "deselect") return;
     const [x, y] = at(event);
-    const [dx, dy] = [Math.round(x - drag.x), Math.round(y - drag.y)];
     const { item, start } = drag;
+    const tilt = drag.mode === "move" ? 0 : start.tilt || 0; // (a tilted box is resized along its own sides)
+    const [dx, dy] = turnAbout([x - drag.x, y - drag.y], [0, 0], -tilt).map(Math.round);
     if (drag.mode === "move") {
       placeOnLabel(item, start.x + dx, start.y + dy);
     } else if (item.t === "sticker") {
@@ -570,12 +614,20 @@ export function createLayersWidget(options, hooks) {
       item.w = clamp(start.w + dx, minBox, mw);
       item.h = clamp(start.h + dy, minBox, mh);
     }
+    if (drag.mode !== "move" && tilt) { // its top-left corner stays where it is on the label, not its unturned one
+      const [sw, sh] = sizeOf(start);
+      const [w, h] = sizeOf(item);
+      const corner = turnAbout([start.x, start.y], [start.x + sw / 2, start.y + sh / 2], tilt);
+      const [cx, cy] = turnAbout([corner[0] + w / 2, corner[1] + h / 2], corner, tilt);
+      [item.x, item.y] = [Math.round(cx - w / 2), Math.round(cy - h / 2)];
+    }
     syncBox();
     emitLight();
   });
   const release = (event) => {
     fingers.delete(event.pointerId);
     if (pinch && fingers.size < 2) pinch = null; // (the finger left behind doesn't start a drag: the layer would jump)
+    if (drag && drag.mode === "deselect" && event.type === "pointerup") select(PAPER);
     drag = null;
   };
   overlay.addEventListener("pointerup", release);

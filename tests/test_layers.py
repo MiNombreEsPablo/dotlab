@@ -329,6 +329,42 @@ def test_a_turn_is_rounded_to_the_nearest_quarter():
     assert turns == [90, 270, 0, 0, 270]
 
 
+def test_a_tilt_past_45_degrees_becomes_a_quarter_turn_and_a_smaller_tilt():
+    got = [(l.rot, l.tilt) for l in layers.parse(
+        '[{"t":"text","tilt":100},{"t":"text","rot":90,"tilt":-60},{"t":"text","tilt":45},{"t":"text","tilt":-45},{"t":"text","tilt":12.6}]')]
+    assert got == [(90, 10), (0, 30), (0, 45), (0, -45), (0, 13)]
+
+
+def test_tilted_text_leans_and_stays_black_and_white():
+    flat = _render(layers.Layer("text", 40, 60, 300, 80, text="HIH"))
+    tilted = _render(layers.Layer("text", 40, 60, 300, 80, text="HIH", tilt=20))
+    a, b = _ink(flat, (0, 0, 384, 224)), _ink(tilted, (0, 0, 384, 224))
+    assert b[3] - b[1] > (a[3] - a[1]) + 40  # 20° makes a wide word much taller
+    assert set(tilted.crop((0, 0, 384, 224)).tobytes()) <= {0, 255}
+    centre = lambda box: ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    assert all(abs(p - q) <= 3 for p, q in zip(centre(a), centre(b)))  # turned about its centre
+
+
+def test_a_tilted_picture_is_turned_before_it_is_dithered(tmp_path):
+    path = tmp_path / "black.png"
+    Image.new("L", (100, 100), 0).save(path)
+    got = _render(layers.Layer("image", 100, 50, 100, 100, path=str(path), tilt=45))
+    box = _ink(got, (0, 0, 384, 224))
+    assert abs((box[2] - box[0]) - 141) <= 3 and abs((box[3] - box[1]) - 141) <= 3  # a diamond: the square's diagonal
+    assert got.getpixel((150, 100)) == 0 and got.getpixel((105, 55)) == 255  # its middle is black, the box's corner isn't
+    gray = tmp_path / "gray.png"
+    Image.new("L", (100, 100), 128).save(gray)
+    dots = _render(layers.Layer("image", 100, 50, 100, 100, path=str(gray), tilt=30, dither="bayer4")).crop((130, 80, 170, 120))
+    assert dots.tobytes() == _render(layers.Layer("image", 100, 50, 100, 100, path=str(gray), dither="bayer4")).crop((130, 80, 170, 120)).tobytes()  # an unbroken pattern
+
+
+def test_a_tilted_qr_code_and_sticker_are_drawn_turned():
+    for layer in (layers.Layer("qr", 100, 40, 120, 120, data="https://example.com", tilt=30),
+                  replace(layers.sticker_layer("star", 150, 100, 4), tilt=30)):
+        flat, tilted = _render(replace(layer, tilt=0)), _render(layer)
+        assert flat.tobytes() != tilted.tobytes() and _ink(tilted, (0, 0, 384, 224)) is not None
+
+
 def test_a_pngs_transparent_parts_let_the_paper_show_through(tmp_path):
     """A cut-out (black disc, rest see-through) over a background: the disc prints, the corners keep the pattern."""
     art = Image.new("RGBA", (100, 100), (0, 0, 0, 0))

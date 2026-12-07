@@ -111,6 +111,8 @@ ORIENT = "orient"  # turn and mirror: every layer type has these
 LAYER_FIELDS = (
     Field("rot", "choice", "Rotate", ORIENT, choices=(("0", "0°", ""), ("90", "90° clockwise", ""), ("180", "180°", ""), ("270", "90° anticlockwise", "")),
           tip="Turns the layer in quarter turns; its box turns with it"),
+    Field("tilt", "slider", "Tilt", ORIENT, minimum=-45, maximum=45, suffix="°",
+          tip="Turns it a little further, clockwise; on a phone, twist two fingers on the label"),
     Field("mirror", "toggle", "Mirror", ORIENT, row="Flip", tip="Left to right"),
     Field("flip", "toggle", "Upside down", ORIENT, row="Flip", tip="Top to bottom"),
     Field("x", "number", "Left", BOX, row="Position", minimum=-spec.W, maximum=spec.W),
