@@ -3,11 +3,15 @@
 // and is the only way on Linux, where BlueZ cannot open this printer's BLE link.
 //   modes: string[]   print(spec, {mode}) -> {problems: string[], error: string|null}
 // With one way available the page shows no choice; with both, the choice is remembered and the default is chosen here.
+// ?printer=test in the address swaps them all for the test printer (printer/test.js), which prints nothing.
 
 import { createPrinter as createBle } from "./ble.js";
 import { createSerialPrinter, serialAvailable } from "./serial.js";
+import { createTestPrinter, testPrinterState } from "./test.js";
 
 export function createPrinter(engine, options) {
+  const testState = testPrinterState(location.search);
+  if (testState) return createTestPrinter(engine, options, testState);
   const ble = createBle(engine, options);
   const printers = new Map();
   const linuxDesktop = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
