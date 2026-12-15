@@ -27,3 +27,6 @@ Android hides the bar only if `https://dotlab.bugueno.co/.well-known/assetlinks.
 `src/dotlab/web/.well-known/assetlinks.json`) names this package and the SHA-256 of the key that signed the installed
 app. `tests/test_web_site.py` checks it matches `fingerprints` here. On Google Play, Google re-signs the app with its own
 key: add that key's SHA-256 (Play Console → Test and release → App integrity) to both files.
+
+**Before a Play release:** Help → About links to Ko-fi. Google Play has rejected apps for donation links that bypass
+its billing, so hide that link inside the Play app (or remove it there) before submitting.

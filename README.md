@@ -131,6 +131,11 @@ work to build and to keep working).
 - [ ] `research` `fun` A "cat printer" (GB01, MX-series and similar 58 mm sticker printers) as a second printer: about the same 384 dots across, a documented protocol, and the same audience
 - [ ] `research` Other cheap Bluetooth thermal printers (the page's printer code is mostly TSPL plus a few UUIDs)
 
+## Support
+
+Dotlab is free and will stay free, with no ads and no accounts. If it made you smile, you can
+[buy me a coffee on Ko-fi](https://ko-fi.com/minombreespablo). Made by Pablo ([bugueno.co](https://bugueno.co)).
+
 ## Licence
 
 MIT for the code (see [LICENSE](LICENSE)). The bundled fonts keep their own licences, mostly the SIL Open Font
