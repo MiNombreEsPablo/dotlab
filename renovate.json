@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Only what is pinned: the GitHub Actions and the Pyodide the site loads. pyproject.toml has lower bounds on purpose (CI tests the oldest and the newest libraries), and the qrcode wheel's pin carries a hash Renovate can't recompute, so both are left alone. See Compatibility in AGENTS.md.",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["github-actions", "custom.regex"],
+  "schedule": ["before 6am on monday"],
+  "groupName": "weekly dependency updates",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Pyodide version the site loads from the CDN (the web-parity CI job installs the same one)",
+      "managerFilePatterns": ["/^src/dotlab/web/dev_server\\.py$/"],
+      "matchStrings": ["PYODIDE = \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "pyodide",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}

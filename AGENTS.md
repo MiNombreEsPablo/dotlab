@@ -24,6 +24,7 @@ purpose. Put creative effort into the *labels* (effects, stickers, frames, fonts
 - **Python 3.9+.** No 3.10-only syntax in `src` (`from __future__ import annotations` everywhere; no `match`, no `zip(strict=)`, no `tomllib` in code or tests). CI runs the oldest (3.9, with the oldest libraries) and newest (3.13) Python on Linux only; the versions in between and other operating systems are not tested.
 - **The engine is toolkit-free.** `core`, `render`, `imaging`, `composition`, `presets`, `api`, `protocol` never import a window toolkit or a transport; the browser runs them in Pyodide (`ENGINE_MODULES` in `web/dev_server.py` lists exactly what is shipped, and `tests/test_web.py` fails if `api` imports anything else). There is no CLI and no desktop app (both were removed on purpose).
 - **Lower bounds are tested**: CI's Python 3.9 job installs Pillow 9.1.0, qrcode 7.4, fontTools 4.30. Raise a bound in `pyproject.toml` only together with that job.
+- **Updates come from Renovate** (`renovate.json`, one grouped PR on Mondays): the GitHub Actions and `PYODIDE` in `web/dev_server.py`, which the `web-parity` job tests. It leaves `pyproject.toml` alone (lower bounds, see above) and the `qrcode` wheel in `build_site.py` (bump its version and `QRCODE_SHA256` together by hand). There is no lock file: don't commit one.
 - **A wheel needs every data file in `package-data`** (fonts, licences, `assets/*`); an editable install hides a missing one. `test_package_data_covers_every_asset_and_font` guards this.
 
 
