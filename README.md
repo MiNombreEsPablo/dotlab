@@ -6,7 +6,7 @@ A label studio in your browser for cheap Bluetooth thermal label printers, with 
 printer will burn. Text, QR codes and images, plus a pile of early-web and cyberpunk styling, and every font can print
 Japanese (日本語) and Russian (русский). Nothing to install: open the page, design, print.
 
-**→ <https://minombreespablo.github.io/dotlab/>**
+**→ <https://dotlab.bugueno.co/>**
 
 <p align="center"><img src="docs/screenshots/dotlab.png" alt="Dotlab: the Layers panel beside a live 1-bit preview of a label with a synthwave background" width="720"></p>
 
@@ -116,7 +116,8 @@ work to build and to keep working).
 - [x] `useful` Undo/redo for the whole label (the Doodle tab keeps its own, per stroke)
 - [ ] `useful` `big` An album: recent and saved labels as a thumbnail gallery
 - [ ] `polish` Presets (kept in the browser) and label files overlap: merge them or make the difference obvious
-- [ ] `infra` `big` A Play Store listing as a Trusted Web Activity, for discovery. Needs the app on its own origin root (a custom domain, e.g. a subdomain, instead of `/dotlab/` on github.io), a Digital Asset Links file, and a Play closed test first
+- [x] `infra` An Android app (a Trusted Web Activity of the site, see [`android/`](android/README.md)), sideloaded for now
+- [ ] `infra` `big` A Play Store listing for that app, for discovery: needs a developer account and a Play closed test first
 - [ ] `fun` More themes: Win95/98 grey, and user-defined colour themes
 - [ ] `useful` Zoomable preview with a ruler/grid overlay
 - [ ] `fun` `big` Webcam capture on desktop: take a photo and print it (`getUserMedia`; phones and tablets already have *Camera*)

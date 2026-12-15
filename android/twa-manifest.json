@@ -1,0 +1,52 @@
+{
+  "packageId": "co.bugueno.dotlab",
+  "host": "dotlab.bugueno.co",
+  "name": "Dotlab",
+  "launcherName": "Dotlab",
+  "display": "standalone",
+  "themeColor": "#1EA0F0",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#D4EDFF",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://dotlab.bugueno.co/assets/icon-512.png",
+  "maskableIconUrl": "https://dotlab.bugueno.co/assets/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "/home/pablo/.android-keys/dotlab.keystore",
+    "alias": "dotlab"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://dotlab.bugueno.co/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://dotlab.bugueno.co/",
+  "minSdkVersion": 24,
+  "orientation": "any",
+  "fingerprints": [
+    {
+      "name": "upload key (~/.android-keys/dotlab.keystore)",
+      "value": "78:C9:A6:88:A4:67:14:F5:C5:1C:36:F1:5A:89:CA:36:39:40:27:88:5E:BE:55:05:94:FC:60:11:C5:96:99:39"
+    }
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "launchHandlerClientMode": "",
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}
