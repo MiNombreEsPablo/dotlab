@@ -26,7 +26,7 @@ ENGINE_MODULES = ["__init__.py", "spec.py", "render.py", "imaging.py", "doodle.p
                   "protocol.py", "bluetooth.py", "form.py", "composition.py", "presets.py", "about.py", "api.py"]
 ASSETS = PACKAGE / "assets"
 SITE_ASSETS = ["icon-mark.svg", "favicon-16.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]  # what the page uses (the banner's mark, the favicon, the install icons)
-PYODIDE = "314.0.7"
+PYODIDE = "314.0.8"
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/x-python", ".py")
 mimetypes.add_type("font/ttf", ".ttf")
