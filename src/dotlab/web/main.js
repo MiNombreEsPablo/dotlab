@@ -453,12 +453,16 @@ async function main() {
     $("about-title").textContent = `${app.name} ${app.version}`;
     $("about-details").textContent = `Includes ${app.fonts} bundled open-source font families (SIL Open Font License).`;
     $("about-repo").href = app.repo_url;
+    $("about-author").href = app.author_url;
+    $("about-kofi").href = app.kofi_url;
     $("about").showModal();
   }
-  $("about-repo").addEventListener("click", (event) => {
-    event.preventDefault();
-    openLink(options.app.repo_url);
-  });
+  for (const [id, key] of [["about-repo", "repo_url"], ["about-author", "author_url"], ["about-kofi", "kofi_url"]]) {
+    $(id).addEventListener("click", (event) => {
+      event.preventDefault();
+      openLink(options.app[key]);
+    });
+  }
   async function openLink(url) {
     try {
       await files.openLink(url);
