@@ -31,6 +31,9 @@ cp app-release-signed.apk dotlab.apk
 gh release create android-v1.0.0 dotlab.apk --title "Android app 1.0.0" --notes "..."
 ```
 
+GitHub's "latest" is the newest release of any kind: if the repo ever publishes another release, attach `dotlab.apk`
+to it too, or the download link breaks.
+
 A new APK is needed only when `twa-manifest.json` changes (name, icon, colours); web changes reach the app on their own.
 
 ## The browser bar

@@ -28,7 +28,7 @@ story on every system. In the browser that means Web Bluetooth (BLE), or on desk
 
 | Device | Browser | Print from the page? |
 |---|---|---|
-| **Android** | Chrome or Edge | ✅ Works. Tested on a Pixel 7a with the real printer. |
+| **Android** | Chrome or Edge, or the [Android app](https://github.com/MiNombreEsPablo/dotlab/releases/latest/download/dotlab.apk) | ✅ Works. Tested on a Pixel 7a with the real printer. |
 | **Windows** | Chrome or Edge | ❔ Should work (Web Bluetooth, or Bluetooth serial after pairing). Not tested yet. |
 | **macOS** | Chrome or Edge | ❔ Should work. Not tested yet. |
 | **ChromeOS** | Chrome | ❔ Should work. Not tested. |
