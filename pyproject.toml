@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dotlab"
 dynamic = ["version"]
-description = "Label designer (web app and CLI) for printing to the ORGBRO T003 thermal label printer over Bluetooth (TSPL)"
+description = "Web label designer for printing to the ORGBRO T003 thermal label printer over Bluetooth (TSPL)"
 requires-python = ">=3.9"
-# The core and the CLI need no window toolkit, so they install anywhere Python runs; the window is the optional "web" extra.
+# The engine needs no window toolkit: the same code runs natively (the tests) and in the browser (Pyodide).
 dependencies = [
     "pillow>=9.1",
     "qrcode>=7.4",

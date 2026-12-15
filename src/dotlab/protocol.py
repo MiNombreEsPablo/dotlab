@@ -1,7 +1,7 @@
 """The TSPL payload and the printer's status codes, shared by every client.
 
-No transport and no window toolkit in here: the CLI sends these bytes over RFCOMM (bluetooth.py), and the web build sends the
-same bytes over Bluetooth, so the payload is built in exactly one place.
+No transport and no window toolkit in here: the web page sends these bytes over Web Bluetooth (BLE) or Web Serial
+(RFCOMM), with the timings in bluetooth.py, so the payload is built in exactly one place.
 """
 from __future__ import annotations
 

@@ -59,8 +59,21 @@ def test_embedded_names_cannot_escape_the_image_folder(tmp_path):
         assert path.parent == out and path.suffix in {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"}
 
 
+def _huge_png(side: int) -> bytes:
+    """A PNG whose header claims side x side pixels (never decoded: Pillow refuses it from the header alone)."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 1, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b""))
+
+
 @pytest.mark.parametrize("blob, message", [
     (b"not a picture at all", "isn't a PNG"),
+    (_huge_png(30000), "far too big"),  # a decompression bomb: a sentence for the user, not Pillow's warning
     (_file("not json"), "damaged"),
     (_file("[]"), "not a Dotlab label file"),
     (_file({"format": "other", "version": 1, "spec": {}}), "not a Dotlab label file"),
