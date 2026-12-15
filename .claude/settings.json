@@ -1,0 +1,5 @@
+{ "permissions": { "allow": [
+  "Bash(.venv/bin/pytest:*)",
+  "Bash(node --test:*)",
+  "Bash(.venv/bin/python src/dotlab/web/dev_server.py:*)"
+] } }
