@@ -31,7 +31,7 @@ jobs:
       matrix:
         include:
           - { name: "Python 3.9, oldest libraries", python: "3.9", runner: ubuntu-24.04, install: 'pip install "pillow==9.1.0" "qrcode==7.4" "fonttools==4.30.0" pytest && pip install -e . --no-deps' }
-          - { name: "Python 3.13, newest libraries", python: "3.13", runner: ubuntu-26.04, install: 'pip install -e ".[dev]"' }
+          - { name: "Python 3.15, newest libraries", python: "3.15", runner: ubuntu-26.04, install: 'pip install -e ".[dev]"' }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
