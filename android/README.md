@@ -21,6 +21,18 @@ adb install -r app-release-signed.apk
 
 For a new release raise `appVersionCode` (and `appVersionName`) in `twa-manifest.json`.
 
+## Release
+
+The site's About box and the README link to `releases/latest/download/dotlab.apk`, so the APK must be attached to
+the newest GitHub release under exactly that name:
+
+```bash
+cp app-release-signed.apk dotlab.apk
+gh release create android-v1.0.0 dotlab.apk --title "Android app 1.0.0" --notes "..."
+```
+
+A new APK is needed only when `twa-manifest.json` changes (name, icon, colours); web changes reach the app on their own.
+
 ## The browser bar
 
 Android hides the bar only if `https://dotlab.bugueno.co/.well-known/assetlinks.json` (source:
