@@ -77,6 +77,9 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   image viewer or editor opens it as a picture; Dotlab opens it again for editing (*Open label*, or drop it on the
   page). *Copy image* puts the label on the clipboard, at printed size or enlarged 4×.
 - **Installable:** *Help → Install app…* (or your browser's Install / Add to Home screen) gives Dotlab its own icon and a window without the browser bar. It is the same page, so it still updates itself and still works offline; installing is optional.
+- **Android app:** [download the APK](https://github.com/MiNombreEsPablo/dotlab/releases/latest/download/dotlab.apk)
+  (allow your browser to install unknown apps when Android asks). It opens the same page full screen, so it is always
+  up to date; Google Play may come later.
 - Looks: Y2K candy plastic in blue or pink, pastel Vaporwave, gunmetal with LCD-green text, a four-shade olive "handheld" look, or a plain, light
   look that ignores your OS theme.
 
@@ -116,7 +119,7 @@ work to build and to keep working).
 - [x] `useful` Undo/redo for the whole label (the Doodle tab keeps its own, per stroke)
 - [ ] `useful` `big` An album: recent and saved labels as a thumbnail gallery
 - [ ] `polish` Presets (kept in the browser) and label files overlap: merge them or make the difference obvious
-- [x] `infra` An Android app (a Trusted Web Activity of the site, see [`android/`](android/README.md)), sideloaded for now
+- [x] `infra` An Android app (a Trusted Web Activity of the site, see [`android/`](android/README.md)), sideloaded from GitHub Releases for now
 - [ ] `infra` `big` A Play Store listing for that app, for discovery: needs a developer account and a Play closed test first
 - [ ] `fun` More themes: Win95/98 grey, and user-defined colour themes
 - [ ] `useful` Zoomable preview with a ruler/grid overlay

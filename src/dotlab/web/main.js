@@ -455,9 +455,12 @@ async function main() {
     $("about-repo").href = app.repo_url;
     $("about-author").href = app.author_url;
     $("about-kofi").href = app.kofi_url;
+    $("about-apk").href = app.android_url;
+    // not inside the Android app itself, nor an installed copy of the page
+    $("about-android").hidden = matchMedia("(display-mode: standalone)").matches;
     $("about").showModal();
   }
-  for (const [id, key] of [["about-repo", "repo_url"], ["about-author", "author_url"], ["about-kofi", "kofi_url"]]) {
+  for (const [id, key] of [["about-repo", "repo_url"], ["about-author", "author_url"], ["about-kofi", "kofi_url"], ["about-apk", "android_url"]]) {
     $(id).addEventListener("click", (event) => {
       event.preventDefault();
       openLink(options.app[key]);

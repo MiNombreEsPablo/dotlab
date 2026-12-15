@@ -165,7 +165,7 @@ def options() -> str:
         "export": {"scales": [[s, spec.export_size_name(s)] for s in spec.EXPORT_SCALES], "extension": ".png"},
         "app": {"name": "Dotlab", "version": __version__, "repo_url": about.REPO_URL,
                 "issues_url": about.ISSUES_URL, "author_url": about.AUTHOR_URL,
-                "kofi_url": about.KOFI_URL, "fonts": len(fonts.BUNDLED)},
+                "kofi_url": about.KOFI_URL, "android_url": about.ANDROID_URL, "fonts": len(fonts.BUNDLED)},
         "composition": {"extension": composition.SUFFIX, "mime": "image/png"},
         "content_fields": list(spec.CONTENT_FIELDS),  # a label with none of these set has nothing to print
     })
