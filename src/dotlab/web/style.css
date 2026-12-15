@@ -474,11 +474,15 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 }
 
 /* the About box */
-#about { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
-#about::backdrop { background: rgba(0, 0, 0, 0.45); }
-#about h2 { margin: 0 0 8px; font-size: 1.15rem; }
+#about, #test-print { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
+#about::backdrop, #test-print::backdrop { background: rgba(0, 0, 0, 0.45); }
+#about h2, #test-print h2 { margin: 0 0 8px; font-size: 1.15rem; }
 #about a { color: var(--text); }
-#about form { margin: 12px 0 0; text-align: right; }
+#about form, #test-print form { margin: 12px 0 0; text-align: right; }
+/* the test printer (printer/test.js, ?printer=test): the label as it was sent, dot for dot, and the job's commands */
+#test-print { max-width: min(46rem, 94vw); }
+#test-print canvas { display: block; width: 100%; max-width: 768px; image-rendering: pixelated; border: 1px solid; border-color: var(--inset); }
+#test-print pre { margin: 8px 0 0; font-size: 0.8rem; white-space: pre-wrap; }
 
 /* the screen powers on once when the page opens (a token: the Plain look has none) */
 @keyframes power-on { from { filter: brightness(2.2) contrast(.6); opacity: .25; } 60% { filter: brightness(1.3); opacity: 1; } to { filter: none; opacity: 1; } }
