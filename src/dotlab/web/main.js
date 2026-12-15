@@ -421,7 +421,8 @@ async function main() {
     const result = await printer.print(current, { mode: $("mode").value });
     $("print").disabled = false;
     if (result.error) status(result.error, true);
-    else status(result.problems.length ? `Printer: ${result.problems.join(", ")}` : "Sent. Your sticker is on its way.");
+    else if (result.problems.length) status(`Printer: ${result.problems.join(", ")}`, true); // out of paper, head open…: it needs the user
+    else status("Sent. Your sticker is on its way.");
   }
   $("print").addEventListener("click", print);
   $("print").disabled = false;
