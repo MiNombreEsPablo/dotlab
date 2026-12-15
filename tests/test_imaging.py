@@ -253,7 +253,7 @@ def test_atkinson_is_pure_black_and_white_and_crisper_than_floyd_steinberg():
     ramp = Image.new("L", (256, 64))
     ramp.putdata([x for _ in range(64) for x in range(256)])  # black to white, left to right
     out = imaging.atkinson_dither(ramp)
-    assert set(out.getdata()) == {0, 255} and out.size == ramp.size
+    assert {v for v, n in enumerate(out.histogram()) if n} == {0, 255} and out.size == ramp.size
     dark, light = out.crop((0, 0, 24, 64)), out.crop((232, 0, 256, 64))
     assert dark.histogram()[0] > 0.9 * 24 * 64  # shadows block up solid
     assert light.histogram()[255] > 0.9 * 24 * 64  # and highlights blow out to clean white

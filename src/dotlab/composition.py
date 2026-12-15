@@ -72,6 +72,8 @@ def loads(blob: bytes, image_dir: Path | None = None) -> LabelSpec:
     try:
         picture = Image.open(io.BytesIO(blob))
         picture.load()  # text chunks that come after the pixels are only read now
+    except Image.DecompressionBombError as e:  # far bigger than any label: refused before its pixels are decoded
+        raise ValueError("not a label file (the picture is far too big to be one)") from e
     except (OSError, ValueError, SyntaxError) as e:  # Pillow's "cannot identify image file" is an OSError
         raise ValueError("not a label file (it isn't a PNG picture)") from e
     text = getattr(picture, "text", {}).get(KEY) if picture.format == "PNG" else None
