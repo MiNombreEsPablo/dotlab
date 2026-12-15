@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "co.bugueno.dotlab",
+      "sha256_cert_fingerprints": [
+        "78:C9:A6:88:A4:67:14:F5:C5:1C:36:F1:5A:89:CA:36:39:40:27:88:5E:BE:55:05:94:FC:60:11:C5:96:99:39"
+      ]
+    }
+  }
+]

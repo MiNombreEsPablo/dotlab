@@ -104,3 +104,15 @@ def test_the_workflow_deploys_only_when_the_repository_is_ready():
     text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert "vars.PAGES_ENABLED == 'true'" in text and "github.ref == 'refs/heads/main'" in text
     assert "pull_request" in text and "event_name != 'pull_request'" in text  # a pull request builds, never deploys
+
+
+def test_the_site_vouches_for_the_android_app(site):
+    """The Android app (android/, a Trusted Web Activity) opens without a browser bar only while the site's Digital
+    Asset Links name its package and every signing key in twa-manifest.json. Change them together."""
+    out, _, _ = site
+    twa = json.loads((Path(__file__).resolve().parents[1] / "android" / "twa-manifest.json").read_text())
+    (link,) = json.loads((out / ".well-known" / "assetlinks.json").read_text())
+    assert link["relation"] == ["delegate_permission/common.handle_all_urls"]
+    assert link["target"]["package_name"] == twa["packageId"]
+    assert link["target"]["sha256_cert_fingerprints"] == [f["value"] for f in twa["fingerprints"]]
+    assert twa["host"] == "dotlab.bugueno.co" and twa["startUrl"] == "/"
