@@ -51,11 +51,12 @@ export function withoutPictures(text) {
   }
 }
 
-// The picture paths the layers use, each once, and the layers with every picture path replaced by change(path).
-export function picturePaths(text) {
+// The picture paths the layers use, each once (`visible`: only those of layers that show), and the layers with every
+// picture path replaced by change(path).
+export function picturePaths(text, visible = false) {
   try {
     const list = JSON.parse(text || "[]");
-    return Array.isArray(list) ? [...new Set(list.filter((l) => l && l.path).map((l) => l.path))] : [];
+    return Array.isArray(list) ? [...new Set(list.filter((l) => l && l.path && !(visible && l.hidden)).map((l) => l.path))] : [];
   } catch (_) {
     return [];
   }

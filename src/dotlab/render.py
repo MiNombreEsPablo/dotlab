@@ -227,13 +227,17 @@ def _layout(probe: ImageDraw.ImageDraw, text: str, fs: _FontSet, align: str, spa
 _BINARY = [0] * 128 + [255] * 128  # lookup table: 50 % threshold
 
 
-def _text_layer(text, fs, align, effect, halo, shear):
+def _text_layer(text, fs, align, effect, halo, shear, k=1):
     """Render text with its effect. Returns (value, alpha) cropped to the painted area:
-    paste `value` through `alpha` to draw it (value holds the black/white pixels, alpha where they apply)."""
+    paste `value` through `alpha` to draw it (value holds the black/white pixels, alpha where they apply).
+    `k`: how much the label is enlarged (a poster); the effects' fixed widths grow with it."""
+    def dots(n):
+        return round(n * k)
+
     spacing = fs.size // 5
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     lines, (l, t, r, b), pitch, n_lines = _layout(probe, text, fs, align, spacing)
-    pad = 12
+    pad = dots(12)
     ox, oy = pad - min(l, 0), pad - min(t, 0)
     w, h = r + ox + pad, b + oy + pad
     value, alpha = Image.new("L", (w, h), 255), Image.new("L", (w, h), 0)
@@ -261,18 +265,18 @@ def _text_layer(text, fs, align, effect, halo, shear):
         alpha.paste(255, mask=mask)
 
     if effect == "outline":
-        put((0, 0), 0, 3)
+        put((0, 0), 0, dots(3))
         put((0, 0), 255)
     elif effect == "3d":
-        for i in range(6, 0, -1):
-            put((i, i), 0, 1)
-        put((0, 0), 0, 2)
+        for i in range(dots(6), 0, -1):
+            put((i, i), 0, dots(1))
+        put((0, 0), 0, dots(2))
         put((0, 0), 255)
     elif effect == "shadow":
         if halo:
-            put((4, 4), 255, 2)
-            put((0, 0), 255, 2)
-        shadow = glyph((4, 4))
+            put((dots(4), dots(4)), 255, dots(2))
+            put((0, 0), 255, dots(2))
+        shadow = glyph((dots(4), dots(4)))
         value.paste(255, mask=shadow)  # opaque white under the dither so the background doesn't show through
         value.paste(0, mask=ImageChops.multiply(shadow, _checker(w, h)))
         alpha.paste(255, mask=shadow)
@@ -292,27 +296,27 @@ def _text_layer(text, fs, align, effect, halo, shear):
                 sliced.paste(band, (shift, y0))
         # the fringe copy and scanline gaps only read at larger sizes; small text keeps just the slice shifts
         ghost = Image.new("L", (w, h), 0)
-        if fs.size >= 24:
+        if fs.size >= 24 * k:
             ghost = ImageChops.multiply(glyph((-max(1, round(6 * unit)), 0)), _checker(w, h))  # dithered fringe copy
         union = ImageChops.lighter(ImageChops.lighter(sliced, ghost), base)
         if halo:
-            paint(union.filter(ImageFilter.MaxFilter(7)), 255)
+            paint(union.filter(ImageFilter.MaxFilter(2 * dots(3) + 1)), 255)
         paint(union, 255)
         value.paste(0, mask=ghost)
         value.paste(0, mask=sliced)
-        if fs.size >= 30:
+        if fs.size >= 30 * k:
             for y in range(oy, h, max(5, round(6 * unit))):  # thin white scanline gaps through the text
-                value.paste(255, (0, y, w, y + 1), mask=sliced.crop((0, y, w, y + 1)))
+                value.paste(255, (0, y, w, y + dots(1)), mask=sliced.crop((0, y, w, y + dots(1))))
     elif effect == "neon":
-        glow = glyph(stroke=7)
+        glow = glyph(stroke=dots(7))
         paint(glow, 255)
         value.paste(0, mask=ImageChops.multiply(glow, _dots(w, h)))  # dithered halo
-        put((0, 0), 0, 3)
-        put((0, 0), 255, 1)  # white tube gap between the outer line and the core
+        put((0, 0), 0, dots(3))
+        put((0, 0), 255, dots(1))  # white tube gap between the outer line and the core
         put((0, 0), 0)
     elif effect == "scanlines":
         if halo:
-            put((0, 0), 255, 3)
+            put((0, 0), 255, dots(3))
         put((0, 0), 0)
         period = max(4, fs.size // 9)
         gaps = Image.new("L", (w, h), 0)
@@ -322,7 +326,7 @@ def _text_layer(text, fs, align, effect, halo, shear):
         value.paste(255, mask=ImageChops.multiply(gaps, glyph()))
     else:
         if halo:
-            put((0, 0), 255, 3)
+            put((0, 0), 255, dots(3))
         put((0, 0), 0)
 
     if shear:
@@ -337,8 +341,9 @@ def _text_layer(text, fs, align, effect, halo, shear):
     return value.crop(box), alpha.crop(box)
 
 
-def _fit_text_layer(text, path, bold, shear, align, effect, halo, box_w, box_h, max_size):
-    """Largest font size (binary search) whose rendered layer fits the box."""
+def _fit_text_layer(text, path, bold, shear, align, effect, halo, box_w, box_h, max_size, k=1):
+    """Largest font size (binary search) whose rendered layer fits the box. With `k` the box is that of the label and the
+    result is the same text k times as large, drawn afresh (so it breaks and fills its box as on the label)."""
     sizes = list(range(8, max_size + 1, 2)) or [8]
     if sizes[-1] != max_size and max_size > 8:
         sizes.append(max_size)
@@ -346,15 +351,23 @@ def _fit_text_layer(text, path, bold, shear, align, effect, halo, box_w, box_h, 
     def build(size):
         return _text_layer(text, _FontSet(path, size, bold), align, effect, halo, shear)
 
-    best, lo, hi = None, 0, len(sizes) - 1
+    best, chosen, lo, hi = None, sizes[0], 0, len(sizes) - 1
     while lo <= hi:
         mid = (lo + hi) // 2
         layer = build(sizes[mid])
         if layer[0].width <= box_w and layer[0].height <= box_h:
-            best, lo = layer, mid + 1
+            best, chosen, lo = layer, sizes[mid], mid + 1
         else:
             hi = mid - 1
-    return best or build(sizes[0])
+    if k == 1:
+        return best or build(sizes[0])
+    size = round(chosen * k)
+    while True:
+        large = _text_layer(text, _FontSet(path, size, bold), align, effect, halo, shear, k)
+        fits = large[0].width <= round(box_w * k) and large[0].height <= round(box_h * k)
+        if fits or best is None or size <= chosen:  # (rounding can make it a dot or two too big; too big at 1x stays so)
+            return large
+        size -= 1
 
 
 # --- decoration --------------------------------------------------------------------------------------------------
@@ -362,8 +375,8 @@ def _fit_text_layer(text, path, bold, shear, align, effect, halo, box_w, box_h, 
 _BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
 
 
-@functools.cache
-def _background(name: str) -> Image.Image:  # cached: some are slow and all are deterministic
+@functools.lru_cache(maxsize=32)
+def _background(name: str, W: int = W, SH: int = SH) -> Image.Image:  # cached: some are slow and all are deterministic
     img = Image.new("L", (W, SH), 255)
     d = ImageDraw.Draw(img)
     if name == "checker":
@@ -401,7 +414,7 @@ def _background(name: str) -> Image.Image:  # cached: some are slow and all are 
         for y in range(0, SH, 4):
             d.line([(0, y), (W, y)], fill=0, width=1)
     elif name == "circuit":
-        _circuit(d)
+        _circuit(d, W, SH)
     elif name == "hexgrid":
         r = 12
         for col in range(-1, int(W / (1.5 * r)) + 2):
@@ -411,13 +424,13 @@ def _background(name: str) -> Image.Image:  # cached: some are slow and all are 
                 pts = [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(0, 360, 60)]
                 d.line(pts + [pts[0]], fill=0, width=1)
     elif name == "synthwave":
-        _synthwave(img)
+        _synthwave(img, W, SH)
     elif name == "vaporwave":
-        _vaporwave(img)
+        _vaporwave(img, W, SH)
     elif name == "matrix":
-        _matrix(d)
+        _matrix(d, W, SH)
     elif name == "static":
-        _static(img)
+        _static(img, W, SH)
     elif name in TILE_BACKGROUNDS:  # the doodle's dither tiles, laid over the whole label
         rows = doodle.INKS[TILE_BACKGROUNDS[name]]
         n = len(rows)
@@ -434,7 +447,7 @@ def _background(name: str) -> Image.Image:  # cached: some are slow and all are 
     return img
 
 
-def _static(img: Image.Image) -> None:
+def _static(img: Image.Image, W: int, SH: int) -> None:
     """TV with no signal: random dots over the whole label (no tile to repeat), the density rolling slowly up and down,
     and a few bands where the dots smear sideways into streaks (seeded, so stable)."""
     rng = random.Random(13)
@@ -451,11 +464,11 @@ def _static(img: Image.Image) -> None:
                 px[x, y] = 0
 
 
-def _circuit(d: ImageDraw.ImageDraw) -> None:
+def _circuit(d: ImageDraw.ImageDraw, W: int, SH: int) -> None:
     """PCB traces: random walks along 45-degree directions ending in via rings (seeded, so stable)."""
     rng = random.Random(7)
     dirs = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
-    for _ in range(26):
+    for _ in range(round(26 * W * SH / (384 * 224))):
         x, y = rng.randrange(0, W, 8), rng.randrange(0, SH, 8)
         d.ellipse([x - 3, y - 3, x + 3, y + 3], outline=0, width=2)
         for _ in range(rng.randint(2, 4)):
@@ -467,10 +480,12 @@ def _circuit(d: ImageDraw.ImageDraw) -> None:
         d.ellipse([x - 3, y - 3, x + 3, y + 3], outline=0, fill=255, width=2)
 
 
-def _synthwave(img: Image.Image) -> None:
+def _synthwave(img: Image.Image, W: int, SH: int) -> None:
     """Striped dithered sun on the horizon over a perspective grid."""
     d = ImageDraw.Draw(img)
-    horizon, cx, radius = int(SH * 0.55), W // 2, 62
+    k = SH / 224  # (a poster draws it larger)
+    line = max(1, round(k))
+    horizon, cx, radius = int(SH * 0.55), W // 2, round(62 * k)
     px = img.load()
     for y in range(horizon - radius, horizon):
         level = 0.3 + 0.55 * (y - (horizon - radius)) / radius  # denser towards the horizon
@@ -479,37 +494,41 @@ def _synthwave(img: Image.Image) -> None:
             if 0 <= x < W and level > (_BAYER[y % 4][x % 4] + 0.5) / 16:
                 px[x, y] = 0
     for offset, thickness in ((6, 4), (16, 3), (27, 2), (40, 2), (55, 1)):  # slats get thicker near the horizon
-        d.rectangle([0, horizon - offset, W, horizon - offset + thickness - 1], fill=255)
+        top = horizon - round(offset * k)
+        d.rectangle([0, top, W, top + round(thickness * k) - 1], fill=255)
     d.rectangle([0, horizon, W, SH], fill=255)
-    d.line([(0, horizon), (W, horizon)], fill=0, width=2)
+    d.line([(0, horizon), (W, horizon)], fill=0, width=2 * line)
     for i in range(-14, 15):
-        d.line([(cx, horizon), (cx + i * 44, SH)], fill=0, width=1)
-    for k in range(1, 8):
-        y = horizon + int((k / 7) ** 2 * (SH - horizon))
-        d.line([(0, y), (W, y)], fill=0, width=1)
+        d.line([(cx, horizon), (cx + round(i * 44 * k), SH)], fill=0, width=line)
+    for i in range(1, 8):
+        y = horizon + int((i / 7) ** 2 * (SH - horizon))
+        d.line([(0, y), (W, y)], fill=0, width=line)
 
 
-def _vaporwave(img: Image.Image) -> None:
+def _vaporwave(img: Image.Image, W: int, SH: int) -> None:
     """A dithered dusk sky with a ringed planet over an endless checkerboard floor."""
     d = ImageDraw.Draw(img)
     px = img.load()
+    k = SH / 224  # (a poster draws it larger)
+    line = max(1, round(k))
     horizon, cx = int(SH * 0.52), W // 2
     for y in range(horizon):  # the sky is clear at the top and gets denser towards the horizon
         level = 0.55 * (y / horizon) ** 2
         for x in range(W):
             if level > (_BAYER[y % 4][x % 4] + 0.5) / 16:
                 px[x, y] = 0
-    px_c, py_c, r = int(W * 0.7), int(horizon * 0.5), 20  # the planet: white disc, outline, a ring tilted across it
-    d.ellipse([px_c - r, py_c - r, px_c + r, py_c + r], fill=255, outline=0, width=2)
-    for y in range(py_c - r + 3, py_c + r - 2, 4):  # a few bands on the planet
+    px_c, py_c, r = int(W * 0.7), int(horizon * 0.5), round(20 * k)  # the planet: white disc, outline, a ring tilted across it
+    wide, high = round(14 * k), round(5 * k)
+    d.ellipse([px_c - r, py_c - r, px_c + r, py_c + r], fill=255, outline=0, width=2 * line)
+    for y in range(py_c - r + round(3 * k), py_c + r - round(2 * k), round(4 * k)):  # a few bands on the planet
         half = int(math.sqrt(max(0, r * r - (y - py_c) ** 2))) - 2
-        d.line([(px_c - half, y), (px_c + half, y)], fill=0, width=1)
-    d.ellipse([px_c - r - 14, py_c - 5, px_c + r + 14, py_c + 5], outline=0, width=2)
-    d.arc([px_c - r - 14, py_c - 5, px_c + r + 14, py_c + 5], 180, 360, fill=255, width=2)  # the far side hides behind the disc
-    d.arc([px_c - r - 14, py_c - 5, px_c + r + 14, py_c + 5], 180, 360, fill=0, width=1)
+        d.line([(px_c - half, y), (px_c + half, y)], fill=0, width=line)
+    d.ellipse([px_c - r - wide, py_c - high, px_c + r + wide, py_c + high], outline=0, width=2 * line)
+    d.arc([px_c - r - wide, py_c - high, px_c + r + wide, py_c + high], 180, 360, fill=255, width=2 * line)  # the far side hides behind the disc
+    d.arc([px_c - r - wide, py_c - high, px_c + r + wide, py_c + high], 180, 360, fill=0, width=line)
     d.rectangle([0, horizon, W, SH], fill=255)
     for y in range(horizon + 2, SH):  # the floor: tiles shrink towards the vanishing point
-        t = y - horizon
+        t = (y - horizon) / k if k != 1 else y - horizon
         row = int(48 / t * 6)  # equal steps in depth
         if t < 12:  # the tiles are smaller than a dot here: a haze instead of a moiré
             for x in range(W):
@@ -517,18 +536,18 @@ def _vaporwave(img: Image.Image) -> None:
                     px[x, y] = 0
             continue
         for x in range(W):
-            col = math.floor((x - cx) / t * 0.9)
+            col = math.floor((x - cx) / k / t * 0.9)
             if (row + col) % 2:
                 px[x, y] = 0
-    d.line([(0, horizon), (W, horizon)], fill=0, width=2)
+    d.line([(0, horizon), (W, horizon)], fill=0, width=2 * line)
 
 
-def _matrix(d: ImageDraw.ImageDraw) -> None:
+def _matrix(d: ImageDraw.ImageDraw, W: int, SH: int) -> None:
     """Falling columns of 0/1, dense at the head and thinning to a tail (seeded)."""
     rng = random.Random(11)
     font = _font(font_path(BACKGROUND_FONTS["matrix"], False)[0], 10)
     for x in range(2, W, 11):
-        length, start = rng.randrange(4, 20), rng.randrange(-8, 14)
+        length, start = rng.randrange(4, 20), rng.randrange(-8, max(14, SH // 16))
         for i in range(length):
             if rng.random() < (i + 1) / length:
                 d.text((x, (start + i) * 11), rng.choice("01"), font=font, fill=0)
@@ -670,6 +689,24 @@ def render(spec: LabelSpec) -> Image.Image:
     return img
 
 
+def render_large(spec: LabelSpec, k: float) -> Image.Image:
+    """The whole label drawn k times as large (W*k x SH*k, no gap rows), for a poster. The doodle keeps its square dots."""
+    img = _compose_layers(migrate(spec), k)
+    for mask, tone in ((doodle.decode(spec.doodle), 0), (doodle.decode_white(spec.doodle), 255)):
+        if mask is not None:
+            img.paste(tone, (0, 0), mask.resize(img.size, Image.Resampling.NEAREST))
+    return img
+
+
+def render_picture(layer: layers.Layer, wide: int, high: int) -> Image.Image:
+    """One picture layer alone, its box the whole of a wide x high canvas (a poster of just the picture)."""
+    img = Image.new("L", (wide, high), 255)
+    layer = replace(layer, x=0, y=0, w=wide, h=high)
+    paste = _paste_tilted_picture if layer.tilt else _paste_picture_part
+    paste(img, layer, *((high, wide) if layer.rot in (90, 270) else (wide, high)), wide, high, max(1, min(wide / W, high / SH)))
+    return img
+
+
 def _turn(img: Image.Image, rot: int) -> Image.Image:
     """A quarter-turn multiple clockwise (exact: no resampling, so a dot stays a dot)."""
     if not rot:
@@ -686,10 +723,18 @@ def _orient(img: Image.Image, layer: layers.Layer) -> Image.Image:
     return _turn(img, layer.rot)
 
 
-def _zoomed(layer: layers.Layer) -> bool:
+def _zoomed(layer: layers.Layer, W: int = W, SH: int = SH) -> bool:
     """Is this a picture bigger than the label (zoomed in)? Then only the part that shows is made. Not when pixelated:
     its blocks are laid out over the whole picture (and it is cheap anyway: the work happens at the low resolution)."""
     return layer.t == "image" and bool(layer.path) and (layer.w > W or layer.h > SH) and layer.pixelate <= 1
+
+
+def _picture_spec(layer: layers.Layer, k: float):
+    """The layer's picture settings; on a label enlarged k times its pixelate blocks are k times as big too."""
+    spec = layer.picture()
+    if k != 1 and spec.pixelate > 1:
+        spec.pixelate = spec.max_block = round(min(imaging.MAX_BLOCK, spec.pixelate) * k)
+    return spec
 
 
 def _fitted_picture(spec, box: tuple[int, int], cover: bool) -> Image.Image:
@@ -718,11 +763,11 @@ def _paste_tilted(img: Image.Image, value: Image.Image, alpha: Image.Image, at: 
     img.paste(turned, (round(cx - turned.width / 2), round(cy - turned.height / 2)), mask)
 
 
-def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int) -> None:
+def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1) -> None:
     """A tilted picture: its gray is turned before it is toned and dithered, so the dots are as clean as an upright
     picture's (turning dots afterwards would break the dither pattern up). Only the part that lands on the label is
     dithered, as with a zoomed one."""
-    spec, cover = layer.picture(), layer.fit == "cover"
+    spec, cover = _picture_spec(layer, k), layer.fit == "cover"
     gray = _turn(_fitted_picture(spec, (cw, ch), cover), layer.rot)
     solid = _picture_mask(spec, (cw, ch), cover=cover)
     solid = _turn(solid, layer.rot) if solid is not None else Image.new("L", gray.size, 255)
@@ -737,7 +782,7 @@ def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: in
     img.paste(imaging.finish(gray.crop(rect), spec), (tx + rect[0], ty + rect[1]), solid.crop(rect))
 
 
-def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int) -> None:
+def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1) -> None:
     """A picture layer bigger than the label: only the part of it that lands on the label is toned and dithered (a picture
     zoomed to 3x the label is 9x the dots, and the Atkinson dither is a Python loop). The dots are the ones the whole
     picture would give (tested): it is placed exactly as `_compose_layers` places a picture, the part is worked out in
@@ -745,7 +790,7 @@ def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int)
     its error spreads from the picture's own corner, so the part starts it afresh at the label's edge (the same in the
     preview and the print, and not visible as a seam: the edge is the label's)."""
     x, y, w, h = layer.x, layer.y, layer.w, layer.h
-    spec, cover = layer.picture(), layer.fit == "cover"
+    spec, cover = _picture_spec(layer, k), layer.fit == "cover"
     whole = _fitted_picture(spec, (cw, ch), cover)
     fw, fh = whole.size
     tw, th = (fh, fw) if layer.rot in (90, 270) else (fw, fh)  # its size once turned
@@ -762,24 +807,59 @@ def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int)
     img.paste(_turn(src, layer.rot), (tx + at[0], ty + at[1]), None if solid is None else _turn(solid.crop(rect), layer.rot))
 
 
-def _compose_layers(spec: LabelSpec) -> Image.Image:
+SCENES = ("gradient", "synthwave", "vaporwave")  # backgrounds that are one picture, not a pattern
+
+
+def _background_for(name: str, wide: int, high: int, k: float) -> Image.Image:
+    """The background of a label enlarged k times: a scene is drawn at that size; a pattern keeps whole, even dots, each
+    a square of the nearest whole number of dots, and simply has a little more or less of itself."""
+    if k == 1:
+        return _background(name)
+    if name in SCENES:
+        return _background(name, wide, high)
+    cell = max(1, round(k))
+    small = _background(name, -(-wide // cell), -(-high // cell))
+    return small.resize((small.width * cell, small.height * cell), Image.Resampling.NEAREST).crop((0, 0, wide, high))
+
+
+def _enlarged(img: Image.Image, wide: int, high: int) -> Image.Image:
+    """Black and white line art at another size, with clean edges."""
+    return img.resize((wide, high), Image.Resampling.BICUBIC).point(_BINARY)
+
+
+def _frame(spec: LabelSpec, img: Image.Image) -> None:
+    """The hazard bars and the border, on a label-sized canvas."""
+    if spec.bars:
+        _hazard_bar(img, 0)
+        _hazard_bar(img, SH - BAR_H)
+    if spec.border:
+        top, bottom = (BAR_H, SH - BAR_H) if spec.bars else (0, SH)
+        _border(ImageDraw.Draw(img), _pick(spec.border_style, BORDER_STYLES, "solid"), 0, top, W - 1, bottom - 1)
+
+
+def _compose_layers(spec: LabelSpec, k: float = 1) -> Image.Image:
     """Background, then each layer bottom to top. The frame (hazard bars and border) is drawn just before the first sticker
-    layer, or after the last layer when there is none: so it is over pictures, QR codes and text, and under stickers."""
-    img = Image.new("L", (W, H), 255)
+    layer, or after the last layer when there is none: so it is over pictures, QR codes and text, and under stickers.
+    With `k` the label is drawn k times as large (for a poster; no gap rows): text, QR codes, pictures and the scenes are
+    drawn afresh at that size, so they are sharper, not blockier; the frame is enlarged with smooth edges, and stickers
+    keep their square pixels."""
+    wide, high = round(W * k), round(SH * k)
+    img = Image.new("L", (W, H) if k == 1 else (wide, high), 255)
     background = _pick(spec.background, BACKGROUNDS, "none")
     if background != "none":
-        img.paste(_background(background), (0, 0))
+        img.paste(_background_for(background, wide, high, k), (0, 0))
     backdrop = background != "none"  # something dark behind the text: it gets a white halo
-    draw = ImageDraw.Draw(img)
     framed = False
 
     def frame() -> None:
-        if spec.bars:
-            _hazard_bar(img, 0)
-            _hazard_bar(img, SH - BAR_H)
-        if spec.border:
-            top, bottom = (BAR_H, SH - BAR_H) if spec.bars else (0, SH)
-            _border(draw, _pick(spec.border_style, BORDER_STYLES, "solid"), 0, top, W - 1, bottom - 1)
+        if k == 1:
+            _frame(spec, img)
+        elif spec.bars or spec.border:  # its dots over black and over white: where they agree is what the frame paints
+            on_white, on_black = (Image.new("L", (W, SH), tone) for tone in (255, 0))
+            _frame(spec, on_white)
+            _frame(spec, on_black)
+            painted = ImageChops.difference(on_white, on_black).point(lambda v: 255 - v)
+            img.paste(_enlarged(on_white, wide, high), (0, 0), _enlarged(painted, wide, high))
 
     for layer in layers.parse(spec.layers):
         if layer.hidden:
@@ -787,17 +867,20 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
         if layer.t == "sticker" and not framed:
             frame()
             framed = True
+        lw, lh = (layer.h, layer.w) if layer.rot in (90, 270) else (layer.w, layer.h)  # (at the label's own size)
+        if k != 1:
+            layer = replace(layer, x=round(layer.x * k), y=round(layer.y * k), w=round(layer.w * k), h=round(layer.h * k))
         x, y, w, h = layer.x, layer.y, layer.w, layer.h
         cw, ch = (h, w) if layer.rot in (90, 270) else (w, h)  # the layer's own size, before it is turned
         if layer.t == "image" and layer.path and layer.tilt:  # turned before it is dithered
-            _paste_tilted_picture(img, layer, cw, ch)
+            _paste_tilted_picture(img, layer, cw, ch, wide, high, k)
             backdrop = backdrop or layer.fit == "cover"
-        elif _zoomed(layer):  # bigger than the label: only what shows is made
-            _paste_picture_part(img, layer, cw, ch)
+        elif _zoomed(layer, wide, high):  # bigger than the label: only what shows is made
+            _paste_picture_part(img, layer, cw, ch, wide, high, k)
             backdrop = backdrop or layer.fit == "cover"
         elif layer.t == "image" and layer.path:
             cover = layer.fit == "cover"
-            src = _turn(_picture(layer.picture(), (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
+            src = _turn(_picture(_picture_spec(layer, k), (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
             solid = _picture_mask(layer.picture(), (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
             at = (x + (w - src.width) // 2, y + (h - src.height) // 2)
             img.paste(src, at, None if solid is None else _turn(solid, layer.rot))
@@ -805,8 +888,9 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
         elif layer.t == "qr" and layer.data:
             qimg = _orient(_qr_image(layer.data, min(w, h)), layer)
             qx, qy = x + (w - qimg.width) // 2, y + (h - qimg.height) // 2
-            framed_qr = ImageOps.expand(qimg, 4, fill=255)  # with its quiet zone
-            _paste_tilted(img, framed_qr, Image.new("L", framed_qr.size, 255), (qx - 4, qy - 4), layer.tilt)
+            quiet = round(4 * k)
+            framed_qr = ImageOps.expand(qimg, quiet, fill=255)  # with its quiet zone
+            _paste_tilted(img, framed_qr, Image.new("L", framed_qr.size, 255), (qx - quiet, qy - quiet), layer.tilt)
         elif layer.t == "text" and layer.text:
             align = _pick(layer.align, ALIGNMENTS, "center")
             valign = _pick(layer.valign, VALIGNMENTS, "middle")
@@ -815,7 +899,7 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
             max_size = min(MAX_FONT_SIZE, layer.size) if layer.size > 0 else MAX_FONT_SIZE
             value, alpha = _fit_text_layer(
                 layer.text, path, layer.bold, shear, align,
-                _pick(layer.effect, EFFECTS, "none"), backdrop, cw, ch, max_size)
+                _pick(layer.effect, EFFECTS, "none"), backdrop, lw, lh, max_size, k)
             sheet = Image.new("L", (cw, ch), 255)  # the text laid out in its own frame (align and valign are in that frame) ...
             cover_alpha = Image.new("L", (cw, ch), 0)
             at = ({"left": 0, "center": (cw - value.width) // 2, "right": cw - value.width}[align],
@@ -824,7 +908,10 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
             cover_alpha.paste(alpha, at)
             _paste_tilted(img, _orient(sheet, layer), _orient(cover_alpha, layer), (x, y), layer.tilt)  # ... then mirrored, flipped and turned as a whole
         elif layer.t == "sticker" and layer.name:
-            mask = _orient(stickers.mask(layer.name, layer.scale), layer)
+            mask = stickers.mask(layer.name, layer.scale)
+            if k != 1:
+                mask = mask.resize((w, h), Image.Resampling.NEAREST)
+            mask = _orient(mask, layer)
             _paste_tilted(img, Image.new("L", mask.size, 255 if layer.invert else 0), mask, (x, y), layer.tilt)
     if not framed:
         frame()

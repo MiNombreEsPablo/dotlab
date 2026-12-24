@@ -256,7 +256,7 @@ tmp_path, monkeypatch, rot, fit, dither, threshold, pixelate, mirror):
                              mirror=mirror, rot=rot)
         label = core.LabelSpec(layers=layers.encode([layer]))
         fast = render.label_bitmap(label)  # what prints (the gap rows under the sticker never do)
-        monkeypatch.setattr(render, "_zoomed", lambda layer: False)  # the whole picture, cut by the label's edges
+        monkeypatch.setattr(render, "_zoomed", lambda layer, *size: False)  # the whole picture, cut by the label's edges
         whole = render.label_bitmap(label)
         monkeypatch.undo()
         assert fast.tobytes() == whole.tobytes(), box

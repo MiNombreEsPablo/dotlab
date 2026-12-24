@@ -486,7 +486,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 
 /* poster mode (poster.js): the stickers as they will be stuck down, a little apart */
 #poster { width: min(40rem, 94vw); max-width: none; }
-.poster-sheet { display: grid; gap: 6px; max-width: calc(46vh * 384 / 224); margin: 0 auto; }
+.poster-sheet { display: grid; gap: 6px; margin: 0 auto; }
 .poster-sheet canvas { display: block; width: 100%; border-radius: 3px; }
 #poster-help { margin: 8px 0; }
 #poster-status { min-height: 1.4em; margin: 8px 0 0; color: var(--status); font-weight: bold; }

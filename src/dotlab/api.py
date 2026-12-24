@@ -96,11 +96,14 @@ def image_size(path: str) -> list[int]:
     return list(imaging.upright_size(path))
 
 
-def poster(raw: str | bytes | dict, cols: int, rows: int, fit: str = "cover", marks: bool = True) -> tuple[str, bytes]:
-    """The label's top visible picture across cols x rows stickers: (a JSON list of labels to print one by one, their
-    pixels one after another, width x sticker_height bytes each). See `poster.tiles`."""
-    made, pixels = posters.tiles(label_from_json(raw), cols, rows, fit, marks)
-    return json.dumps([asdict(s) for s in made]), pixels
+def poster(raw: str | bytes | dict, layout: str, content: str = "label", fit: str = "contain", marks: bool = True) -> tuple[str, bytes]:
+    """The label across several stickers (see `poster.stickers`): (JSON {"stickers": the labels to print one by one,
+    "cols", "width", "height": how they lie in the poster and a sticker's size there}, and their pixels as they lie
+    there, one sticker after another, width x height bytes each, 0 = black, 255 = white)."""
+    made, parts = posters.stickers(label_from_json(raw), layout, content, fit, marks)
+    width, height = parts[0].size
+    return (json.dumps({"stickers": [asdict(s) for s in made], "cols": posters.LAYOUTS[layout].cols, "width": width, "height": height}),
+            b"".join(p.convert("L").tobytes() for p in parts))
 
 
 def label_to_json(label: spec.LabelSpec) -> str:
@@ -169,8 +172,8 @@ def options() -> str:
         "layers": {"types": layers.TYPES, "max": layers.MAX_LAYERS, "max_scale": stickers.MAX_SCALE, "min_box": layers.MIN_BOX,
                    "picture_zoom": layers.PICTURE_ZOOM,
                    "defaults": {t: asdict(layers.Layer(t)) for t in layers.TYPES}},
-        "poster": {"sizes": [[cols, rows, posters.size_name(cols, rows)] for cols, rows in posters.SIZES],
-                   "default": list(posters.DEFAULT_SIZE)},
+        "poster": {"layouts": [{"key": key, "name": p.name(), "cols": p.cols, "sideways": p.sideways, "trims": p.trims}
+                               for key, p in posters.LAYOUTS.items()], "default": posters.DEFAULT_LAYOUT},
         "export": {"scales": [[s, spec.export_size_name(s)] for s in spec.EXPORT_SCALES], "extension": ".png"},
         "app": {"name": "Dotlab", "version": __version__, "repo_url": about.REPO_URL,
                 "issues_url": about.ISSUES_URL, "author_url": about.AUTHOR_URL,

@@ -1,9 +1,10 @@
-// Poster mode: the label's picture across several stickers. The engine makes the stickers (dotlab/poster.py), each an
+// Poster mode: the label enlarged across several stickers. The engine makes the stickers (dotlab/poster.py), each an
 // ordinary label, so the printer seam prints them one by one and needs to know nothing about posters.
-//   const poster = createPosterDialog({ options, engine, printer, store, spec, mode, colors, say });   poster.open()
+//   const poster = createPosterDialog({ options, engine, printer, store, spec, mode, colors, hasContent, say });   poster.open()
 // (the dialog itself is in index.html)
 
 import { latestOnly } from "./latest.js";
+import { picturePaths } from "./layers.js";
 
 const $ = (id) => document.getElementById(id);
 const PAUSE = 1500; // ms between stickers, so the printer isn't sent a third while it still prints the first
@@ -31,10 +32,19 @@ export async function printTiles(tiles, { from, to }, { print, say, stopped, pau
   return { at: to, problem: null, stopped: false };
 }
 
-export function createPosterDialog({ options, engine, printer, store, spec, mode, colors, say }) {
-  const { width, sticker_height: height } = options.geometry;
+// How to put a poster together, for its layout ({cols, sideways, trims}).
+export function help({ cols, sideways, trims }, marks) {
+  return [
+    sideways ? "Turn each sticker a quarter turn to the left and stick them down from left to right." : cols === 1 ? "Stick them down from top to bottom." : "Stick them down row by row.",
+    trims ? "Where two meet side by side, trim the blank left end of the second one." : "The blank ends the printer leaves stay on the outside.",
+    marks ? "Lay each next sticker over the strip its neighbour ends with: its edge goes on the ticks, and hides them." : "Put them edge to edge.",
+  ].join(" ");
+}
+
+export function createPosterDialog({ options, engine, printer, store, spec, mode, colors, hasContent, say }) {
+  const layouts = new Map(options.poster.layouts.map((layout) => [layout.key, layout]));
   const dialog = $("poster");
-  const controls = [$("poster-size"), $("poster-fit"), $("poster-marks"), $("poster-range")];
+  const controls = [$("poster-size"), $("poster-content"), $("poster-marks"), $("poster-range")];
   let label = null; // the label as it was when the dialog opened
   let tiles = [];
   let printing = false;
@@ -44,12 +54,17 @@ export function createPosterDialog({ options, engine, printer, store, spec, mode
     $("poster-status").textContent = text;
     $("poster-status").classList.toggle("error", isError);
   };
-  for (const [cols, rows, name] of options.poster.sizes) $("poster-size").append(new Option(name, `${cols}x${rows}`));
+  for (const [title, trims] of [["No trimming at the joins", false], ["Blank strips to trim", true]]) {
+    const group = Object.assign(document.createElement("optgroup"), { label: title });
+    group.append(...options.poster.layouts.filter((l) => l.trims === trims).map((l) => new Option(l.name, l.key)));
+    $("poster-size").append(group);
+  }
 
-  function draw(pixels, cols) {
+  function draw({ pixels, cols, width, height }) {
     const { ink, paper } = colors();
     const sheet = $("poster-sheet");
     sheet.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    sheet.style.maxWidth = `calc(40vh * ${(cols * width) / (Math.ceil(tiles.length / cols) * height)})`; // the whole poster in view
     sheet.replaceChildren(...tiles.map((_, index) => {
       const canvas = Object.assign(document.createElement("canvas"), { width, height });
       canvas.setAttribute("role", "img");
@@ -69,15 +84,14 @@ export function createPosterDialog({ options, engine, printer, store, spec, mode
   const refresh = latestOnly(async () => {
     $("poster-print").disabled = true;
     tiles = [];
-    const [cols, rows] = $("poster-size").value.split("x").map(Number);
+    const layout = layouts.get($("poster-size").value);
+    const [content, fit] = $("poster-content").value.split(" ");
     const marks = $("poster-marks").checked;
-    const made = await engine.poster(label, { cols, rows, fit: $("poster-fit").value, marks });
-    tiles = made.tiles;
-    draw(made.pixels, cols);
+    const made = await engine.poster(label, { layout: layout.key, content, fit, marks });
+    tiles = made.stickers;
+    draw(made);
     $("poster-range").replaceChildren(...printRanges(tiles.length).map(([value, name]) => new Option(name, value)));
-    $("poster-help").textContent = marks
-      ? "Stick them down in order. Trim the blank left and top edges of each next sticker, then stick it over the strip its neighbour ends with: its edge goes on the ticks, and hides them."
-      : "Trim the blank edges and stick them side by side, edge to edge.";
+    $("poster-help").textContent = help(layout, marks);
   }, (error) => {
     if (!error) status("");
     else {
@@ -89,7 +103,7 @@ export function createPosterDialog({ options, engine, printer, store, spec, mode
 
   for (const control of controls.slice(0, 3)) {
     control.addEventListener("input", () => {
-      store.set("poster", { size: $("poster-size").value, fit: $("poster-fit").value, marks: $("poster-marks").checked });
+      store.set("poster", { size: $("poster-size").value, content: $("poster-content").value, marks: $("poster-marks").checked });
       refresh();
     });
   }
@@ -142,14 +156,13 @@ export function createPosterDialog({ options, engine, printer, store, spec, mode
     async open() {
       if (printing) return dialog.open || dialog.showModal(); // closed while a sticker was on its way: show how it ends
       label = spec();
-      const layers = JSON.parse(label.layers || "[]");
-      if (!layers.some((l) => l.t === "image" && l.path && !l.hidden)) {
-        return say("Add a picture first: a poster is one picture across several stickers.");
-      }
+      if (!hasContent(label)) return say("Nothing to print.");
       const saved = await store.get("poster", {});
-      const sizes = [...$("poster-size").options].map((o) => o.value);
-      $("poster-size").value = sizes.includes(saved.size) ? saved.size : options.poster.default.join("x");
-      $("poster-fit").value = saved.fit === "contain" ? "contain" : "cover";
+      $("poster-size").value = layouts.has(saved.size) ? saved.size : options.poster.default;
+      const hasPicture = picturePaths(label.layers, true).length > 0; // without one, "only the picture" is not on offer
+      for (const option of $("poster-content").options) option.disabled = option.value.startsWith("picture") && !hasPicture;
+      const wanted = [...$("poster-content").options].find((o) => o.value === saved.content && !o.disabled);
+      $("poster-content").value = wanted ? wanted.value : "label contain";
       $("poster-marks").checked = saved.marks !== false;
       $("poster-sheet").replaceChildren();
       status("Making the poster…");

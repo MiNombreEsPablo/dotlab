@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { printRanges, printTiles } from "../poster.js";
+import { help, printRanges, printTiles } from "../poster.js";
 
 const run = async (range, answers = {}, stopAfter = Infinity) => {
   const printed = [];
@@ -35,4 +35,13 @@ test("the ranges offer all, the rest from any sticker, and each alone, with no v
   const values = printRanges(9).map(([v]) => v);
   assert.equal(new Set(values).size, values.length);
   for (let n = 1; n <= 9; n++) assert.ok(values.includes(`${n}-9`) && values.includes(`${n}-${n}`));
+});
+
+test("the instructions fit the layout", () => {
+  const row = help({ cols: 3, sideways: true, trims: false }, true);
+  assert.match(row, /quarter turn to the left/);
+  assert.match(row, /ticks/);
+  assert.doesNotMatch(row, /trim/);
+  assert.match(help({ cols: 2, sideways: false, trims: true }, false), /trim the blank left end.*edge to edge/);
+  assert.match(help({ cols: 1, sideways: false, trims: false }, true), /top to bottom/);
 });

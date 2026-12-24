@@ -399,7 +399,7 @@ async function main() {
     else status("Sent. Your sticker is on its way.");
   }
   $("print").addEventListener("click", print);
-  const poster = createPosterDialog({ options, engine, printer, store, spec, mode: () => $("mode").value, colors: previewColors, say: status });
+  const poster = createPosterDialog({ options, engine, printer, store, spec, mode: () => $("mode").value, colors: previewColors, hasContent, say: status });
   $("print").disabled = false;
 
   async function newLabel() {
@@ -456,7 +456,7 @@ async function main() {
       { label: "Save…", shortcut: "Ctrl+S", run: saveLabel },  // a PNG any viewer opens, which Dotlab can also reopen and edit
       "-",
       { label: "Print", shortcut: "Ctrl+P", run: print, enabled: () => !$("print").disabled },
-      { label: "Print as poster…", run: poster.open, enabled: () => !$("print").disabled },  // the picture across several stickers
+      { label: "Print as poster…", run: poster.open, enabled: () => !$("print").disabled },  // the label across several stickers
     ] },
     { label: "Edit", items: [
       { label: "Undo", shortcut: "Ctrl+Z", display: true, run: () => labelHistory.undo(), enabled: () => labelHistory.canUndo() },

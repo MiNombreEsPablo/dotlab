@@ -197,7 +197,7 @@ MAX_BLOCK = 32  # the biggest pixelate block, in dots (the slider's end); a hand
 
 
 def _block(spec) -> int:
-    return min(MAX_BLOCK, max(1, spec.pixelate))
+    return min(getattr(spec, "max_block", MAX_BLOCK), max(1, spec.pixelate))  # (max_block: a poster's blocks are enlarged)
 
 
 def aligned(rect: tuple[int, int, int, int], spec) -> tuple[int, int, int, int]:

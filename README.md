@@ -68,10 +68,12 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   dithering; brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so
   the paper and the layers below show through; **Remove background** does the same for a flat-colour background (a
   screenshot, a logo on white) with one slider.
-- **Posters:** *File → Print as poster…* spreads the label's picture, with its look, over 2 to 9 stickers (up to 3 × 3,
-  about 14 × 8 cm); text and other layers stay off it. Neighbours overlap by 2 mm: trim the blank left and top edges of the
-  next sticker and lay it on the small ticks, which disappear under it. If the paper runs out halfway, go on from that
-  sticker, or print just one again. (So far tried on the test printer only, not on real stickers.)
+- **Posters:** *File → Print as poster…* prints the whole label, enlarged, across 2 to 9 stickers (or only its picture).
+  Text, QR codes and pictures are drawn afresh at the bigger size, so they get sharper, not blockier. The printer leaves a
+  blank strip at each sticker's left and right, so the layouts that join the long edges need no trimming there: stickers in a
+  row turned sideways (three make about 8 × 4.8 cm, the shape of a label) or stacked upright. Grids up to 3 × 3 (about 14 ×
+  8 cm) do need it. Neighbours overlap by 2 mm, with small ticks that disappear under the next sticker. If the paper runs
+  out halfway, go on from that sticker, or print just one again.
 - **Stickers:** 79 one-bit stickers in seven themed groups (signs, hearts and faces, treasure and magic…), most from
   Kenney's 1-Bit Pack, from 1× to 9×.
 - **Doodle:** freehand ink on the label with brushes, spray, outlined or filled shapes, a paint bucket, 18 dither patterns to paint with (bricks, waves, plus signs, TV static…), Shift for straight lines, squares and circles, a snap-to-grid graph paper mode, with undo and redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y).
@@ -116,7 +118,7 @@ work to build and to keep working).
 - [ ] `polish` Try *Help → Install app…* on real devices (Chrome desktop, Android) and fix what turns up
 - [ ] `useful` Open Recent (the page already remembers the label you were on, pictures included)
 - [x] `fun` More stickers (79, in themed groups), and every element a movable, resizable layer
-- [x] `fun` Poster mode: split one large image across several stickers, with alignment marks
+- [x] `fun` Poster mode: the label (or one large image) across several stickers, with alignment marks
 
 **Later**
 - [ ] `useful` `big` Batch-print from a CSV (`{column}` placeholders in the text and QR fields)

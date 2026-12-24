@@ -50,7 +50,7 @@ export function createEngine(baseUrl) {
     // the label as a PNG: {data: Uint8Array, name: "Neon Nights.png"}, at one of options.export.scales
     exportPng: (spec, scale) => call("exportPng", { spec: JSON.stringify(spec), scale }),
     tspl: (spec) => call("tspl", { spec: JSON.stringify(spec) }),
-    // the label's picture across cols x rows stickers: {tiles: label[], pixels: Uint8Array (W*SH gray each, in the same order)}
+    // the label across several stickers ({layout, content, fit, marks}): {stickers: label[], cols, width, height, pixels: Uint8Array (width*height gray each)}
     poster: (spec, choices) => call("poster", { spec: JSON.stringify(spec), ...choices }),
     statusProblems: (status) => call("statusProblems", { status }),
   };
