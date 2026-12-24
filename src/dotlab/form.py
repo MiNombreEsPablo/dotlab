@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import fonts, layers, spec, stickers
+from . import fonts, imaging, layers, spec, stickers
 
 LABELS = {  # how a choice is worded when `value.capitalize()` isn't enough
     "3d": "3D WordArt", "grid": "Graph paper", "dots": "Polka dots", "bevel": "Win95 bevel",
@@ -149,7 +149,7 @@ LAYER_FIELDS = (
           tip="Drag, type a number, or double-click the slider to reset it"),
     Field("gamma", "slider", "Gamma", "image", minimum=0.3, maximum=3.0, step=0.1, scale="log", neutral=1.0,
           tip="Above 1.0 lightens the mid-tones, below 1.0 darkens them. Double-click to reset."),
-    Field("pixelate", "slider", "Pixelate", "image", minimum=0, maximum=32, zero_label="Off", suffix=" dots",
+    Field("pixelate", "slider", "Pixelate", "image", minimum=0, maximum=imaging.MAX_BLOCK, zero_label="Off", suffix=" dots",
           tip="Chunky blocks, dithered at the low resolution: 3 gives the look of a 90s handheld camera"),
     Field("cutout", "slider", "Remove background", "image", minimum=0, maximum=100, zero_label="Off",
           tip="Makes the picture's flat background see-through, so the paper shows. Drag until the\n"

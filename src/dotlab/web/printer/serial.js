@@ -99,7 +99,11 @@ export function createSerialPrinter(engine, options) {
       await write(bytes);
     }
     await sleep(300);
-    const byte = await status();
+    const byte = await status().catch(async (e) => { // the label is already sent: calling that a failure would cost a second sticker
+      console.warn("T003: the label was sent, but the status can't be read:", e);
+      await close(); // the next print starts with a fresh connection
+      return null;
+    });
     return { problems: byte === null ? [] : await engine.statusProblems(byte), error: null };
   }
 

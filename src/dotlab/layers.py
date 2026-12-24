@@ -95,11 +95,13 @@ def _clean(raw) -> Layer | None:
         elif isinstance(base, bool):
             ok = isinstance(value, bool)
         elif isinstance(base, float):
-            ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+            ok = isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < LIMIT  # (nor NaN: JSON text can hold one)
         elif isinstance(base, int):
             if isinstance(value, float) and abs(value) < LIMIT:  # a box edited by hand or by another client: round it
                 value = round(value)
             ok = isinstance(value, int) and not isinstance(value, bool)
+            if ok:  # (a number with hundreds of digits would overflow the arithmetic later)
+                value = min(LIMIT, max(-LIMIT, value))
         else:
             ok = isinstance(value, str)
         if ok:
@@ -132,7 +134,7 @@ def parse(text: str) -> tuple[Layer, ...]:
     """The layers, bottom to top. Anything that is not a well-formed layer is skipped."""
     try:
         raw = json.loads(text) if text else []
-    except ValueError:
+    except (ValueError, RecursionError):  # (not JSON, or nested thousands deep)
         return ()
     if not isinstance(raw, list):
         return ()

@@ -4,10 +4,12 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "LICENSE", "renovate.json", ".github/FUNDING.yml"]
+    # (what pages.yml publishes is tested there, before it deploys)
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "renovate.json", ".github/FUNDING.yml", "src/**", ".github/workflows/pages.yml"]
   pull_request:
     paths-ignore: ["**.md", "docs/**", "LICENSE", "renovate.json", ".github/FUNDING.yml"]
   workflow_dispatch:
+  workflow_call: # pages.yml: a deploy waits for these
 
 permissions:
   contents: read
@@ -57,6 +59,8 @@ jobs:
           node-version: "26"
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
+      - name: The qrcode the site ships (another version may choose another, equally valid, QR mask)
+        run: python -m pip install "$(python -c "import sys; sys.path.insert(0, 'src/dotlab/web'); import build_site; print(build_site.QRCODE_REQUIREMENT)")"
       - name: Pyodide, the version the site uses
         run: |
           version=$(python -c "import sys; sys.path.insert(0, 'src/dotlab/web'); import dev_server; print(dev_server.PYODIDE)")

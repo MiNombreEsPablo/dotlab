@@ -104,6 +104,9 @@ def test_the_workflow_deploys_only_when_the_repository_is_ready():
     text = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert "vars.PAGES_ENABLED == 'true'" in text and "github.ref == 'refs/heads/main'" in text
     assert "pull_request" in text and "event_name != 'pull_request'" in text  # a pull request builds, never deploys
+    assert "needs: [build, test]" in text and "uses: ./.github/workflows/tests.yml" in text  # nothing untested is published
+    assert "group: pages-${{ github.ref }}" in text  # (one shared group let a pull request cancel a waiting deploy)
+    assert "workflow_call:" in (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
 
 
 def test_the_site_vouches_for_the_android_app(site):

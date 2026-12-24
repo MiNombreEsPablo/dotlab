@@ -134,7 +134,7 @@ def parse(text: str) -> tuple[tuple[str, int, int, int], ...]:
     is skipped (stored files may be hand-edited), scales are clamped, and no more than MAX_PLACED are kept."""
     try:
         raw = json.loads(text) if text else []
-    except ValueError:
+    except (ValueError, RecursionError):  # (not JSON, or nested thousands deep)
         return ()
     if not isinstance(raw, list):
         return ()

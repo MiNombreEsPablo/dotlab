@@ -26,8 +26,8 @@ async function ensureFonts(specJson) {
   }
 }
 
-// The last line of a Python error ("ValueError: That file isn't a picture…") without its class name, for the user.
-function pythonMessage(e) {
+// What went wrong, for the user: the last line of a Python error ("ValueError: That file isn't a picture…") without its class name.
+export function pythonMessage(e) {
   return String((e && e.message) || e).trim().split("\n").pop().replace(/^\w+(\.\w+)*(Error|Exception): /, "");
 }
 
@@ -74,11 +74,7 @@ const handlers = {
   async addImage({ data, name }) {
     py.FS.mkdirTree("/tmp/dotlab-incoming");
     py.FS.writeFile("/tmp/dotlab-incoming/upload", data);
-    try {
-      return api.adopt_image("/tmp/dotlab-incoming/upload", name);
-    } catch (e) {
-      throw new Error(pythonMessage(e));
-    }
+    return api.adopt_image("/tmp/dotlab-incoming/upload", name);
   },
   async pictureBytes({ path }) { // the bytes of a picture addImage stored (to remember it between visits)
     return py.FS.readFile(path);
@@ -90,35 +86,19 @@ const handlers = {
     return list;
   },
   async migrate({ spec }) { // a label from before layers -> the same label made of layers (JSON text)
-    try {
-      return api.migrate(spec);
-    } catch (e) {
-      throw new Error(pythonMessage(e));
-    }
+    return api.migrate(spec);
   },
   async presetEntry({ name, spec }) { // what to keep for a preset: {name, spec}
-    try {
-      return api.preset_entry(name, spec);
-    } catch (e) {
-      throw new Error(pythonMessage(e));
-    }
+    return api.preset_entry(name, spec);
   },
   async compositionDumps({ spec }) { // the label as a label file (a PNG with the design inside)
     await ensureFonts(spec);
-    try {
-      return { data: takeBytes(api.composition_dumps(spec)), name: `${api.file_stem(spec)}.png` };
-    } catch (e) {
-      throw new Error(pythonMessage(e));
-    }
+    return { data: takeBytes(api.composition_dumps(spec)), name: `${api.file_stem(spec)}.png` };
   },
   async compositionLoads({ data }) { // the bytes of a label file -> the label, as JSON text
     py.FS.mkdirTree("/tmp/dotlab-incoming");
     py.FS.writeFile("/tmp/dotlab-incoming/label.png", data);
-    try {
-      return api.composition_loads("/tmp/dotlab-incoming/label.png");
-    } catch (e) {
-      throw new Error(pythonMessage(e));
-    }
+    return api.composition_loads("/tmp/dotlab-incoming/label.png");
   },
   async exportPng({ spec, scale }) {
     await ensureFonts(spec);
@@ -143,6 +123,7 @@ self.onmessage = async ({ data: { id, method, args } }) => {
     const buffers = result instanceof Uint8Array ? [result.buffer] : result && result.pixels instanceof Uint8Array ? [result.pixels.buffer] : result && result.data instanceof Uint8Array ? [result.data.buffer] : [];
     self.postMessage({ id, result }, buffers);
   } catch (e) {
-    self.postMessage({ id, error: String((e && e.message) || e) });
+    console.debug(e); // the whole traceback, for a bug report
+    self.postMessage({ id, error: pythonMessage(e) });
   }
 };

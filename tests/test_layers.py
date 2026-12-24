@@ -406,3 +406,30 @@ def test_remove_background_clears_the_flat_colour_round_a_picture_but_not_a_hole
     assert all(on.getpixel(p) == base.getpixel(p) for p in corner)  # on: it shows
     assert on.getpixel((50, 16)) == 0  # the ring itself still prints
     assert on.getpixel((50, 50)) == 255 and off.getpixel((50, 50)) == 255  # the hole inside the ring is picture, not background
+
+
+@pytest.mark.parametrize("prop", ['"rot":1' + "0" * 400, '"tilt":-1' + "0" * 400, '"size":1' + "0" * 400, '"x":1' + "0" * 400])
+def test_a_number_with_hundreds_of_digits_still_draws(prop):
+    text = '[{"t":"text","text":"a",%s}]' % prop
+    assert len(layers.parse(text)) == 1
+    render.render(spec.LabelSpec(layers=text))
+
+
+@pytest.mark.parametrize("gamma", ["NaN", "Infinity", "1" + "0" * 400])
+def test_a_gamma_that_is_not_a_usable_number_is_the_default(picture, gamma):
+    text = '[{"t":"image","path":"%s","gamma":%s}]' % (picture, gamma)
+    assert layers.parse(text)[0].gamma == 1.0
+    assert spec.LabelSpec.from_dict({"gamma": float("nan")}).gamma == 1.0
+
+
+def test_absurdly_nested_text_is_no_layers():
+    assert layers.parse("[" * 200_000) == ()
+
+
+def test_a_backslash_n_in_a_text_layer_is_printed_but_an_old_label_keeps_its_line_break():
+    def dots(text):
+        return render.render(spec.LabelSpec(layers=layers.encode([layers.Layer("text", text=text)]))).tobytes()
+    assert dots("C:\\new") != dots("C:\new")
+    old = spec.LabelSpec(text="one\\ntwo")  # (the old text field took a typed \\n as a line break)
+    assert layers.parse(render.migrate(old).layers)[0].text == "one\ntwo"
+    _same_as_layers(old)

@@ -73,6 +73,7 @@ export function createPrinter(engine, options) {
       }
     } catch (e) {
       disconnect(); // start clean next time instead of reusing a half-open connection
+      device = null; // and ask again which printer: this one may be off, or the wrong one
       throw e;
     }
   }
@@ -97,10 +98,16 @@ export function createPrinter(engine, options) {
       onStatus = resolve;
       setTimeout(() => resolve(null), 1500);
     });
-    await write(Uint8Array.from(statusQuery));
-    const byte = await reply;
-    onStatus = null;
-    return byte;
+    try {
+      await write(Uint8Array.from(statusQuery));
+      return await reply;
+    } catch (e) { // the link dropped, but the label is already sent: calling that a failure would cost a second sticker
+      console.warn("T003: the label was sent, but the status can't be read:", e);
+      disconnect(); // the next print starts with a fresh connection
+      return null;
+    } finally {
+      onStatus = null;
+    }
   }
 
   async function printNow(spec) {

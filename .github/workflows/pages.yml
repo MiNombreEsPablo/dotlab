@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }} # per branch: a pull request must not push a waiting deploy out of the queue
   cancel-in-progress: false
 
 jobs:
@@ -40,9 +40,14 @@ jobs:
           path: _site
           include-hidden-files: true  # .well-known/assetlinks.json (the Android app) and .nojekyll
 
+  test: # a pull request has its own run of these
+    name: Tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/tests.yml
+
   deploy:
     name: Deploy to GitHub Pages
-    needs: build
+    needs: [build, test]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-26.04
     permissions:
