@@ -13,6 +13,7 @@ import { createLayersWidget, hasContent as layersHaveContent, withoutPictures, p
 import { createMenubar } from "./menus.js";
 import { createHistory } from "./history.js";
 import { latestOnly } from "./latest.js";
+import { createPosterDialog } from "./poster.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
@@ -135,6 +136,22 @@ async function main() {
     if (wasDrawing || id === "doodle") refresh(); // the doodle moves between the engine's picture and the overlay
   });
   layersUi.setPaper(form.paper);
+
+  // While a dialog is open the page behind it is out of reach, but its shortcuts, paste and drop listen on the window: keep
+  // them from it, or Ctrl+P in the poster dialog would print the ordinary label (and use a sticker).
+  const behindDialog = (event) => !!document.querySelector("dialog[open]") && (event.stopPropagation(), true);
+  addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || !behindDialog(event)) return;
+    if (["p", "s", "o"].includes(event.key.toLowerCase())) event.preventDefault(); // (nor the browser's own Print, Save, Open)
+  }, true);
+  addEventListener("paste", behindDialog, true);
+  for (const type of ["dragover", "drop"]) {
+    addEventListener(type, (event) => {
+      if (!behindDialog(event)) return;
+      event.preventDefault(); // (or the browser opens the file in place of the page)
+      event.dataTransfer.dropEffect = "none";
+    }, true);
+  }
 
   const pictureIn = (transfer) => Array.from((transfer && transfer.files) || []).find((f) => f.type.startsWith("image/"));
   addEventListener("dragover", (event) => {
@@ -382,6 +399,7 @@ async function main() {
     else status("Sent. Your sticker is on its way.");
   }
   $("print").addEventListener("click", print);
+  const poster = createPosterDialog({ options, engine, printer, store, spec, mode: () => $("mode").value, colors: previewColors, say: status });
   $("print").disabled = false;
 
   async function newLabel() {
@@ -438,6 +456,7 @@ async function main() {
       { label: "Save…", shortcut: "Ctrl+S", run: saveLabel },  // a PNG any viewer opens, which Dotlab can also reopen and edit
       "-",
       { label: "Print", shortcut: "Ctrl+P", run: print, enabled: () => !$("print").disabled },
+      { label: "Print as poster…", run: poster.open, enabled: () => !$("print").disabled },  // the picture across several stickers
     ] },
     { label: "Edit", items: [
       { label: "Undo", shortcut: "Ctrl+Z", display: true, run: () => labelHistory.undo(), enabled: () => labelHistory.canUndo() },
