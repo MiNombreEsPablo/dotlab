@@ -3,11 +3,13 @@
 It needs Node and Pyodide's npm package, and the network (Pyodide fetches its wheels), so it only runs when
 DOTLAB_PARITY_PYODIDE names a folder where `npm install pyodide@<the version the site uses>` was done (CI's web-parity job
 does this). The cases are the ones checked bit for bit by hand: text in DejaVu Sans, every effect, border and
-background, alignments, a QR code, a doodle. Not here, on purpose: the four fonts whose glyphs sit a dot apart (FreeType
+background, alignments, a QR code, a doodle; each as the old fields and as the layers the page makes of them, plus layers
+that are turned, tilted, mirrored and inverted. The native qrcode must be the one the site ships. Not here, on purpose: the four fonts whose glyphs sit a dot apart (FreeType
 2.13 in Pyodide, a newer one natively) and pictures that need a non-square resize (a newer Pillow resamples differently).
 Both are documented in AGENTS.md.
 """
 import hashlib
+import importlib.metadata
 import json
 import os
 import subprocess
@@ -17,7 +19,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from dotlab import api, doodle, spec
+from dotlab import api, doodle, layers, spec
 
 ROOT = Path(__file__).resolve().parent.parent
 PYODIDE = os.environ.get("DOTLAB_PARITY_PYODIDE")
@@ -41,15 +43,36 @@ def _cases() -> dict:
     ink.paste(255, (30, 30, 200, 60))
     ink.paste(255, (250, 100, 270, 200))
     cases["doodle"] = {"text": "Hi", "doodle": doodle.encode(ink)}
+    cases.update({f"{name}, as layers": json.loads(api.migrate(raw)) for name, raw in list(cases.items())})
+    for name, look in {"rot 90": {"rot": 90}, "rot 180": {"rot": 180}, "rot 270": {"rot": 270}, "tilt": {"tilt": 20},
+                       "mirror": {"mirror": True}, "flip": {"flip": True}}.items():
+        cases[f"layers {name}"] = {"layers": layers.encode([
+            layers.Layer("text", 8, 8, 200, 100, text="Turn me", **look), layers.Layer("qr", 230, 10, 120, 120, data="hi", **look),
+            layers.Layer("sticker", 60, 130, name="cat", scale=4, **look)])}
+    cases["layers inverted"] = {"background": "checker", "layers": layers.encode([
+        layers.Layer("text", text="White", invert=True), layers.Layer("sticker", 10, 10, name="star", scale=3, invert=True)])}
     return cases
 
 
+def _qrcode_the_site_ships() -> str:
+    web = str(ROOT / "src" / "dotlab" / "web")
+    sys.path.insert(0, web)
+    try:
+        import build_site
+    finally:
+        sys.path.remove(web)
+    return build_site.QRCODE_REQUIREMENT
+
+
 def test_the_web_engine_draws_the_same_dots_as_the_native_one(tmp_path):
+    shipped = _qrcode_the_site_ships()
+    installed = f"qrcode=={importlib.metadata.version('qrcode')}"
+    assert installed == shipped, f"this test compares with the site's {shipped}: pip install {shipped}"  # (another version may choose another QR mask)
     cases = _cases()
     (tmp_path / "cases.json").write_text(json.dumps(cases))
     node = subprocess.run(
         ["node", str(ROOT / "src" / "dotlab" / "web" / "test" / "parity.mjs"), str(tmp_path / "cases.json"), str(tmp_path / "out.json"),
-         str(ROOT / "src" / "dotlab"), PYODIDE],
+         str(ROOT / "src" / "dotlab"), PYODIDE, shipped],
         capture_output=True, text=True, timeout=600)
     assert node.returncode == 0, node.stdout[-2000:] + node.stderr[-2000:]
     web = json.loads((tmp_path / "out.json").read_text())

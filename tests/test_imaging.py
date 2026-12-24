@@ -329,3 +329,44 @@ def test_fill_the_box_keeps_the_part_of_the_picture_the_crop_asks_for(tmp_path):
     assert left.getextrema() == (255, 255) and right.getextrema()[1] == 0  # the white left end, the black right end
     assert left_mask.getextrema() == (0, 0) and right_mask.getextrema() == (255, 255)  # the see-through part moves with it
     assert middle.getextrema() == (0, 255)  # 50 is the middle, as before
+
+
+@pytest.mark.parametrize("width", [256, 2000])  # (the big one is shrunk when it is adopted)
+def test_a_16_bit_gray_picture_keeps_its_tones(tmp_path, width):
+    img = Image.new("I;16", (width, 8))
+    for x in range(width):
+        for y in range(8):
+            img.putpixel((x, y), x * 65535 // (width - 1))
+    gray = imaging.load_gray(imaging.adopt(_save(tmp_path, img)))
+    at = [gray.getpixel((round(share * (gray.width - 1)), 4)) for share in (0, 0.25, 0.5, 0.75, 1)]
+    assert all(abs(v - want) <= 2 for v, want in zip(at, (0, 64, 128, 191, 255))), at
+
+
+@pytest.mark.parametrize("mode, clear, ink", [("RGB", (255, 0, 255), (0, 0, 0)), ("L", 200, 0)])
+@pytest.mark.parametrize("side", [100, 2000])
+def test_a_png_that_names_one_colour_as_transparent_is_see_through(tmp_path, mode, clear, ink, side):
+    img = Image.new(mode, (side, side), clear)
+    img.paste(ink, (side // 4, side // 4, side // 2, side // 2))
+    path = imaging.adopt(_save(tmp_path, img, transparency=clear))
+    alpha = imaging.load_alpha(path)
+    assert alpha is not None
+    assert alpha.getpixel((2, 2)) == 0 and alpha.getpixel((alpha.width * 3 // 8,) * 2) == 255
+    assert imaging.load_gray(path).getpixel((2, 2)) == 255  # white where it is see-through
+
+
+def test_the_flat_background_is_the_commonest_edge_tone_not_the_middle_one():
+    img = Image.new("L", (200, 100), 255)
+    img.paste(120, (0, 45, 200, 60))
+    img.paste(0, (0, 60, 200, 100))
+    gone = imaging._flat_background(img, 12)
+    assert gone.getpixel((100, 10)) == 255 and gone.getpixel((100, 50)) == 0 and gone.getpixel((100, 80)) == 0
+
+
+def test_a_noisy_background_counts_as_one_tone():
+    assert 242 <= imaging._commonest_tone([240, 243, 246, 249] * 10 + [0] * 25) <= 248
+
+
+def test_an_absurd_pixelate_from_a_hand_edited_label_is_held_to_the_sliders_end(tmp_path):
+    path = _save(tmp_path, _gradient())
+    huge, most = (core.LabelSpec(image_path=path, pixelate=v) for v in (10**9, imaging.MAX_BLOCK))
+    assert imaging.process(huge).tobytes() == imaging.process(most).tobytes()

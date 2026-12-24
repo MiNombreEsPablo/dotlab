@@ -38,7 +38,15 @@ def _decode(path: str, mtime_ns: int, size: int) -> Image.Image:
         rgba = img.convert("RGBA")
         flat = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
         img = Image.alpha_composite(flat, rgba)
-    return img.convert("L")
+    return _eight_bit(img).convert("L")
+
+
+def _eight_bit(img: Image.Image) -> Image.Image:
+    """A 16-bit gray picture (a PNG from a scanner or a camera tool; Pillow's modes "I;16" and, in older versions, "I")
+    scaled to 8 bits; any other as it is. Pillow's own convert("L") clips instead: nearly everything turns white."""
+    if img.mode != "I" and not img.mode.startswith("I;16"):
+        return img
+    return img.convert("I").point(lambda v: v * (1 / 257) + 0.5).convert("L")
 
 
 def upright_size(path: str) -> tuple[int, int]:
@@ -57,7 +65,8 @@ def load_alpha(path: str) -> Image.Image | None:
 
 
 def _has_alpha(img: Image.Image) -> bool:
-    return img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
+    # ("transparency" in a picture without an alpha channel: a PNG or GIF that names one colour as see-through)
+    return img.mode in ("RGBA", "LA", "PA") or (img.mode in ("P", "1", "L", "RGB") and "transparency" in img.info)
 
 
 @functools.lru_cache(maxsize=8)
@@ -184,10 +193,17 @@ def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:
     return img
 
 
+MAX_BLOCK = 32  # the biggest pixelate block, in dots (the slider's end); a hand-edited label may ask for any number
+
+
+def _block(spec) -> int:
+    return min(MAX_BLOCK, max(1, spec.pixelate))
+
+
 def aligned(rect: tuple[int, int, int, int], spec) -> tuple[int, int, int, int]:
     """`rect` of a fitted picture with its left and top moved back to a whole dither cell (8 dots, times the pixelate
     block), so a part made on its own has exactly the pattern the whole picture would have there."""
-    cell = 8 * max(1, spec.pixelate)
+    cell = 8 * _block(spec)
     return (rect[0] // cell * cell, rect[1] // cell * cell, rect[2], rect[3])
 
 
@@ -196,7 +212,7 @@ fitted = _fitted  # the picture fitted in its box, mirrored and flipped (then `f
 
 def finish(img: Image.Image, spec) -> Image.Image:
     """Pixelate, tone, invert and dither a fitted picture."""
-    block = max(1, spec.pixelate)
+    block = _block(spec)
     size = img.size
     if block > 1:
         img = img.resize((-(-size[0] // block), -(-size[1] // block)), Image.Resampling.BOX)
@@ -209,6 +225,18 @@ def finish(img: Image.Image, spec) -> Image.Image:
     return img
 
 
+def _commonest_tone(tones: list[int]) -> int:
+    """The tone most of `tones` are close to: the middle of the fullest stretch of 17 neighbouring tones, so a slightly
+    noisy background counts as one."""
+    counts = [0] * 256
+    for v in tones:
+        counts[v] += 1
+    near = 8
+    best = max(range(256), key=lambda v: sum(counts[max(0, v - near):v + near + 1]))
+    group = sorted(v for v in tones if abs(v - best) <= near)
+    return group[len(group) // 2]
+
+
 def _flat_background(gray: Image.Image, tolerance: int) -> Image.Image:
     """255 where `gray` is the picture's flat background: the commonest tone along its edge, and every pixel within
     `tolerance` of it that can be reached from the edge without crossing anything else (so the holes inside an "O"
@@ -217,8 +245,7 @@ def _flat_background(gray: Image.Image, tolerance: int) -> Image.Image:
     px = gray.load()
     edge = [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
     edge += [(0, y) for y in range(1, height - 1)] + [(width - 1, y) for y in range(1, height - 1)]
-    tones = sorted(px[p] for p in edge)
-    tone_at_edge = tones[len(tones) // 2]
+    tone_at_edge = _commonest_tone([px[p] for p in edge])
     near = gray.point([255 if abs(v - tone_at_edge) <= tolerance else 0 for v in range(256)])
     marked = near.load()
     for point in edge:
@@ -309,7 +336,8 @@ def write_smaller(source, target) -> None:
     with Image.open(source) as opened:
         alpha = _has_alpha(opened)
         img = ImageOps.exif_transpose(opened)
-        img = img.convert("RGBA" if alpha else ("L" if img.mode in ("1", "L", "I", "I;16", "F") else "RGB"))
+        img = _eight_bit(img)
+        img = img.convert("RGBA" if alpha else ("L" if img.mode in ("1", "L", "F") else "RGB"))
         img.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
         if alpha:
             img.save(target, format="PNG")

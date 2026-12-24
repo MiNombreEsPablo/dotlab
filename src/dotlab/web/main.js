@@ -11,6 +11,8 @@ import { createImageWidget, friendlyName } from "./image.js";
 import { createDoodleWidget } from "./doodle.js";
 import { createLayersWidget, hasContent as layersHaveContent, withoutPictures, picturePaths, mapPictures } from "./layers.js";
 import { createMenubar } from "./menus.js";
+import { createHistory } from "./history.js";
+import { latestOnly } from "./latest.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
@@ -45,10 +47,7 @@ async function main() {
   canvas.height = stickerHeight; // the gap between stickers is never printed: the page captions it under the canvas
   const context = canvas.getContext("2d");
 
-  // Render the newest request only: while one is running, later keystrokes just replace the waiting one.
-  let rendering = false;
-  let again = false;
-  let last = null;
+  let last = null; // the pixels of the newest preview
   // The label being designed is remembered between visits, so a reload or a closed tab loses nothing. Its pictures live
   // in the engine's memory, which a reload empties, so their bytes are kept beside it (the pictures store), under the
   // paths the label uses; on the next visit they go back into the engine (see `restore`).
@@ -81,32 +80,20 @@ async function main() {
   };
   addEventListener("pagehide", () => { if (saveTimer) rememberNow(); });
 
-  async function refresh() {
-    if (rendering) {
-      again = true;
-      return;
-    }
-    rendering = true;
-    try {
-      do {
-        again = false;
-        // while drawing, the engine renders the label without its doodle: the overlay shows the ink, and the bucket
-        // needs the label alone to know where the text is
-        const { pixels, hints } = await engine.preview(activeTab === "doodle" ? { ...spec(), doodle: "" } : spec());
-        draw(pixels);
-        remember();
-        if (activeTab === "doodle") doodle.setUnderlay(pixels);
-        $("hint").textContent = hints.join(" ");
-        $("hint").hidden = hints.length === 0;
-        $("empty").hidden = activeTab === "doodle" || hasContent(spec());
-      } while (again);
-      if ($("status").classList.contains("error")) status("");
-    } catch (e) {
-      status(`Couldn't draw the label: ${e.message}`, true);
-    } finally {
-      rendering = false;
-    }
-  }
+  const refresh = latestOnly(async () => {
+    // while drawing, the engine renders the label without its doodle: the overlay shows the ink, and the bucket
+    // needs the label alone to know where the text is
+    const { pixels, hints } = await engine.preview(activeTab === "doodle" ? { ...spec(), doodle: "" } : spec());
+    draw(pixels);
+    remember();
+    if (activeTab === "doodle") doodle.setUnderlay(pixels);
+    $("hint").textContent = hints.join(" ");
+    $("hint").hidden = hints.length === 0;
+    $("empty").hidden = activeTab === "doodle" || hasContent(spec());
+  }, (error) => {
+    if (error) status(`Couldn't draw the label: ${error.message}`, true);
+    else if ($("status").classList.contains("error")) status("");
+  });
 
   // a picture the user chose, dropped or pasted: the engine takes it in and hands back the path the label uses
   async function useFile(file, replace = false) {
@@ -132,8 +119,8 @@ async function main() {
   document.querySelector(".paper").append(layersUi.overlay, doodle.overlay);
   let activeTab = "";
   const form = buildForm(options.form, options.defaults, (field) => {
-    if (field.tab === "output") return; // copies and darkness don't change the picture
     labelHistory.changed();
+    if (field.tab === "output") return remember(); // copies and darkness don't change the picture
     if (field.name === "border_style" || field.name === "bars") layersUi.paperChanged();
     if (field.name === "doodle" && activeTab === "doodle") { // the overlay already shows what was drawn
       remember();
@@ -181,48 +168,18 @@ async function main() {
     labelHistory.changed(); // (so New label, Open and a preset can be undone too)
   }
 
-  // Undo and redo for the whole label. A step is the label as it settled (STEP_MS after the last change), so a slider
-  // drag or a typed word is one step, not dozens. The Doodle tab keeps its own per-stroke undo for Ctrl+Z while it is
+  // Undo and redo for the whole label (history.js). The Doodle tab keeps its own per-stroke undo for Ctrl+Z while it is
   // open, and a text box keeps the browser's; Edit > Undo always means the label.
-  const labelHistory = (() => {
-    const LIMIT = 50;
-    const STEP_MS = 500;
-    const back = [];
-    const forward = [];
-    let settled = null; // the label (JSON) as of the newest step; null until the last visit's label is back
-    let timer = null;
-    const now = () => JSON.stringify(spec());
-    function settle() {
-      clearTimeout(timer);
-      timer = null;
-      if (settled === null) return;
-      const current = now();
-      if (current === settled) return;
-      back.push(settled);
-      if (back.length > LIMIT) back.shift();
-      forward.length = 0;
-      settled = current;
-    }
-    async function travel(from, to, word) {
-      settle();
-      if (!from.length) return status(`Nothing to ${word}.`);
-      to.push(settled);
+  const labelHistory = createHistory({
+    read: spec,
+    write(label) {
       layersUi.keepSelection(); // (the same layer stays selected, when it is still there)
-      form.write(JSON.parse(from.pop()));
+      form.write(label);
       layersUi.syncPaper();
-      settled = now();
-      status("");
-      await refresh();
-    }
-    return {
-      start() { clearTimeout(timer); timer = null; settled = now(); },
-      changed() { if (settled === null) return; clearTimeout(timer); timer = setTimeout(settle, STEP_MS); },
-      undo: () => travel(back, forward, "undo"),
-      redo: () => travel(forward, back, "redo"),
-      canUndo: () => { settle(); return back.length > 0; },
-      canRedo: () => { settle(); return forward.length > 0; },
-    };
-  })();
+      return refresh();
+    },
+    say: status,
+  });
   addEventListener("keydown", (event) => { // Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y (not in a text box, nor taken by the doodle)
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) && event.target.type !== "range";
     if (event.defaultPrevented || typing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
@@ -536,7 +493,7 @@ async function main() {
   await refresh();
   if (restoreNote) status(restoreNote, true);
   // For tests: the label as the page sees it, and whether it is idle.
-  window.__dotlab = { client: "web", engine, spec, form, refresh, idle: () => !rendering, pixels: () => last };
+  window.__dotlab = { client: "web", engine, spec, form, refresh, idle: () => !refresh.busy(), pixels: () => last };
 }
 
 function fill(select, values) {

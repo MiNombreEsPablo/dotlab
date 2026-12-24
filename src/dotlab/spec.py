@@ -76,7 +76,7 @@ class LabelSpec:
             elif isinstance(default, bool):
                 ok = isinstance(value, bool)
             elif isinstance(default, float):
-                ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+                ok = isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 10_000  # (nor NaN)
             elif isinstance(default, int):
                 ok = isinstance(value, int) and not isinstance(value, bool)
             else:
@@ -129,6 +129,13 @@ def export_size_name(scale: int) -> str:
 
 
 def file_stem(spec: LabelSpec) -> str:
-    """A name for a file made from this label: its first line of text, made safe, or "label"."""
-    first_line = (spec.text.strip().splitlines() or [""])[0]
-    return re.sub(r"[^\w -]+", "", first_line).strip()[:40] or "label"
+    """A name for a file made from this label: the first line of its text (the lowest visible text layer that gives a
+    name), made safe, or "label"."""
+    from . import layers  # (layers imports this module)
+    placed = layers.parse(spec.layers)
+    for text in [layer.text for layer in placed if layer.t == "text" and not layer.hidden] if placed else [spec.text]:
+        first_line = (text.strip().splitlines() or [""])[0]
+        stem = re.sub(r"[^\w -]+", "", first_line).strip()[:40]
+        if stem:
+            return stem
+    return "label"

@@ -814,7 +814,7 @@ def _compose_layers(spec: LabelSpec) -> Image.Image:
             shear = ITALIC_SHEAR if layer.italic and not native_slant else 0
             max_size = min(MAX_FONT_SIZE, layer.size) if layer.size > 0 else MAX_FONT_SIZE
             value, alpha = _fit_text_layer(
-                layer.text.replace("\\n", "\n"), path, layer.bold, shear, align,
+                layer.text, path, layer.bold, shear, align,
                 _pick(layer.effect, EFFECTS, "none"), backdrop, cw, ch, max_size)
             sheet = Image.new("L", (cw, ch), 255)  # the text laid out in its own frame (align and valign are in that frame) ...
             cover_alpha = Image.new("L", (cw, ch), 0)
@@ -872,7 +872,7 @@ def legacy_layers(spec: LabelSpec) -> str:
         text_w = qx - MARGIN - ax0
     if spec.text and text_w > 0:
         out.append(layers.Layer(
-            "text", ax0, ay0, text_w, ay1 - ay0, hidden=hidden, text=spec.text, font=spec.font, bold=spec.bold,
+            "text", ax0, ay0, text_w, ay1 - ay0, hidden=hidden, text=spec.text.replace("\\n", "\n"), font=spec.font, bold=spec.bold,
             italic=spec.italic, size=spec.size, align=spec.align, valign=spec.valign, effect=spec.effect))
     return layers.encode(out)
 

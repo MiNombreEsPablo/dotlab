@@ -217,3 +217,11 @@ def test_fonts_needed_fetches_the_style_cyrillic_only_for_russian_text():
         return api.fonts_needed({"layers": layers.encode([layers.Layer("text", text=text, font="Pirata One")])})
     assert "RuslanDisplay-Regular.ttf" in needed("Привет")
     assert "RuslanDisplay-Regular.ttf" not in needed("Hello")
+
+
+def test_files_are_named_after_the_first_text_layer_that_says_something():
+    def stem(*items, **fields):
+        return api.file_stem({"layers": json.dumps(items), **fields})
+    assert stem({"t": "sticker", "name": "star"}, {"t": "text", "text": " "}, {"t": "text", "text": "Neon Nights!\nmore"}) == "Neon Nights"
+    assert stem({"t": "text", "text": "secret", "hidden": True}, {"t": "qr", "data": "x"}) == "label"
+    assert stem({"t": "text", "text": "new"}, text="old field") == "new"  # (the fields from before layers are ignored)

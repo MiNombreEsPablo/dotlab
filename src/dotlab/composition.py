@@ -81,8 +81,8 @@ def loads(blob: bytes, image_dir: Path | None = None) -> LabelSpec:
         raise ValueError("this picture has no Dotlab label inside it (it is only an image)")
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"the label inside this picture is damaged ({e.msg})") from e
+    except (ValueError, RecursionError) as e:  # not JSON, or nested thousands deep
+        raise ValueError(f"the label inside this picture is damaged ({getattr(e, 'msg', 'unreadable')})") from e
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("spec"), dict):
         raise ValueError("not a Dotlab label file")
     version = data.get("version")
