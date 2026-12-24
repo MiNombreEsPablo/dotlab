@@ -109,6 +109,15 @@ const handlers = {
     await ensureFonts(spec);
     return takeBytes(api.tspl_bytes(spec));
   },
+  async poster({ spec, cols, rows, fit, marks }) { // the picture across several stickers: a label each, and their pixels in a row
+    await ensureFonts(spec);
+    const made = api.poster(spec, cols, rows, fit, marks);
+    try {
+      return { tiles: JSON.parse(made.get(0)), pixels: takeBytes(made.get(1)) };
+    } finally {
+      made.destroy();
+    }
+  },
   async statusProblems({ status }) {
     const problems = api.status_problems(status);
     const list = problems.toJs();

@@ -88,6 +88,17 @@
   <p>MIT licence · <a id="about-repo" href="#">GitHub repository</a> · <a id="about-licenses" href="licenses.txt" target="_blank" rel="noopener">Font licences</a></p>
   <form method="dialog"><button class="gel" autofocus>Close</button></form>
 </dialog>
+<dialog id="poster" aria-labelledby="poster-title">
+  <h2 id="poster-title">Print as poster</h2>
+  <div id="poster-sheet" class="poster-sheet"></div>
+  <p id="poster-help"></p>
+  <div class="field"><label for="poster-size">Size</label><select id="poster-size"></select></div>
+  <div class="field"><label for="poster-fit">Picture</label><select id="poster-fit"><option value="cover">Fill the poster (crops)</option><option value="contain">Whole picture</option></select></div>
+  <div class="field"><label for="poster-range">Stickers</label><select id="poster-range"></select></div>
+  <label class="check"><input type="checkbox" id="poster-marks"> Overlap, with alignment marks</label>
+  <p id="poster-status" role="status"></p>
+  <div class="poster-buttons"><button type="button" id="poster-print" class="gel" disabled>Print</button><button type="button" id="poster-close" class="gel">Close</button></div>
+</dialog>
 <noscript>This app needs JavaScript.</noscript>
 <script type="module" src="main.js"></script>
 </body>

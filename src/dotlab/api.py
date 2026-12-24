@@ -13,7 +13,7 @@ import json
 from dataclasses import asdict, replace
 from pathlib import Path, PurePath
 
-from . import __version__, about, bluetooth, composition, doodle, fonts, form, imaging, layers, presets, render, spec, stickers
+from . import __version__, about, bluetooth, composition, doodle, fonts, form, imaging, layers, poster as posters, presets, render, spec, stickers
 from .protocol import STATUS_QUERY, status_problems, tspl  # noqa: F401
 
 
@@ -96,6 +96,13 @@ def image_size(path: str) -> list[int]:
     return list(imaging.upright_size(path))
 
 
+def poster(raw: str | bytes | dict, cols: int, rows: int, fit: str = "cover", marks: bool = True) -> tuple[str, bytes]:
+    """The label's top visible picture across cols x rows stickers: (a JSON list of labels to print one by one, their
+    pixels one after another, width x sticker_height bytes each). See `poster.tiles`."""
+    made, pixels = posters.tiles(label_from_json(raw), cols, rows, fit, marks)
+    return json.dumps([asdict(s) for s in made]), pixels
+
+
 def label_to_json(label: spec.LabelSpec) -> str:
     """A label as JSON text, the form every client takes."""
     return json.dumps(asdict(label))
@@ -162,6 +169,8 @@ def options() -> str:
         "layers": {"types": layers.TYPES, "max": layers.MAX_LAYERS, "max_scale": stickers.MAX_SCALE, "min_box": layers.MIN_BOX,
                    "picture_zoom": layers.PICTURE_ZOOM,
                    "defaults": {t: asdict(layers.Layer(t)) for t in layers.TYPES}},
+        "poster": {"sizes": [[cols, rows, posters.size_name(cols, rows)] for cols, rows in posters.SIZES],
+                   "default": list(posters.DEFAULT_SIZE)},
         "export": {"scales": [[s, spec.export_size_name(s)] for s in spec.EXPORT_SCALES], "extension": ".png"},
         "app": {"name": "Dotlab", "version": __version__, "repo_url": about.REPO_URL,
                 "issues_url": about.ISSUES_URL, "author_url": about.AUTHOR_URL,

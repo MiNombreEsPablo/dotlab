@@ -299,9 +299,9 @@ fieldset.output legend {
 #print:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 #status { min-height: 1.4em; margin: 6px 2px 0; color: var(--status); font-weight: bold; }
-#status:empty { display: none; }
-#status.error { color: var(--error); }
-#status.error::before { content: "⚠ "; } /* an error is never told apart by colour alone */
+#status:empty, #poster-status:empty { display: none; }
+#status.error, #poster-status.error { color: var(--error); }
+#status.error::before, #poster-status.error::before { content: "⚠ "; } /* an error is never told apart by colour alone */
 
 /* sliders: an inset track filled up to the handle, a gel handle */
 input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 20px; padding: 0; background: none; border: 0; border-radius: 0; --fill: 0%; }
@@ -474,15 +474,23 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 }
 
 /* the About box */
-#about, #test-print { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
-#about::backdrop, #test-print::backdrop { background: rgba(0, 0, 0, 0.45); }
-#about h2, #test-print h2 { margin: 0 0 8px; font-size: 1.15rem; }
+#about, #test-print, #poster { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
+#about::backdrop, #test-print::backdrop, #poster::backdrop { background: rgba(0, 0, 0, 0.45); }
+#about h2, #test-print h2, #poster h2 { margin: 0 0 8px; font-size: 1.15rem; }
 #about a { color: var(--text); }
 #about form, #test-print form { margin: 12px 0 0; text-align: right; }
 /* the test printer (printer/test.js, ?printer=test): the label as it was sent, dot for dot, and the job's commands */
 #test-print { max-width: min(46rem, 94vw); }
 #test-print canvas { display: block; width: 100%; max-width: 768px; image-rendering: pixelated; border: 1px solid; border-color: var(--inset); }
 #test-print pre { margin: 8px 0 0; font-size: 0.8rem; white-space: pre-wrap; }
+
+/* poster mode (poster.js): the stickers as they will be stuck down, a little apart */
+#poster { width: min(40rem, 94vw); max-width: none; }
+.poster-sheet { display: grid; gap: 6px; max-width: calc(46vh * 384 / 224); margin: 0 auto; }
+.poster-sheet canvas { display: block; width: 100%; border-radius: 3px; }
+#poster-help { margin: 8px 0; }
+#poster-status { min-height: 1.4em; margin: 8px 0 0; color: var(--status); font-weight: bold; }
+.poster-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
 /* the screen powers on once when the page opens (a token: the Plain look has none) */
 @keyframes power-on { from { filter: brightness(2.2) contrast(.6); opacity: .25; } 60% { filter: brightness(1.3); opacity: 1; } to { filter: none; opacity: 1; } }

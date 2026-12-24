@@ -23,7 +23,7 @@ FONTS = PACKAGE / "fonts"
 
 # api and what it imports, no more: the browser must not need USB or anything else
 ENGINE_MODULES = ["__init__.py", "spec.py", "render.py", "imaging.py", "doodle.py", "stickers.py", "layers.py", "sticker_tiles.py", "fonts.py",
-                  "protocol.py", "bluetooth.py", "form.py", "composition.py", "presets.py", "about.py", "api.py"]
+                  "protocol.py", "bluetooth.py", "form.py", "composition.py", "presets.py", "poster.py", "about.py", "api.py"]
 ASSETS = PACKAGE / "assets"
 SITE_ASSETS = ["icon-mark.svg", "favicon-16.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]  # what the page uses (the banner's mark, the favicon, the install icons)
 PYODIDE = "314.0.8"
