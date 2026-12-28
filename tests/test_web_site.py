@@ -32,7 +32,7 @@ def site(tmp_path_factory):
 
 def test_the_site_has_the_page_the_engine_and_the_fonts(site):
     out, manifest, _ = site
-    for name in ("index.html", "main.js", "style.css", "themes.css", "menus.js", ".nojekyll", "assets/icon-mark.svg", "assets/favicon-32.png", "assets/icon-512.png", "manifest.webmanifest"):
+    for name in ("index.html", "main.js", "style.css", "themes.css", "menus.js", ".nojekyll", "assets/icon-mark.svg", "assets/favicon-32.png", "assets/icon-512.png", "manifest.webmanifest", "privacy.html"):
         assert (out / name).is_file(), name
     assert all((out / "engine" / name).is_file() for name in manifest["python"])
     assert json.loads((out / "engine" / "manifest.json").read_text()) == manifest  # a file now, not a dynamic answer
@@ -119,3 +119,4 @@ def test_the_site_vouches_for_the_android_app(site):
     assert link["target"]["package_name"] == twa["packageId"]
     assert link["target"]["sha256_cert_fingerprints"] == [f["value"] for f in twa["fingerprints"]]
     assert twa["host"] == "dotlab.bugueno.co" and twa["startUrl"] == "/"
+    assert f'"android-app://{twa["packageId"]}"' in (out / "main.js").read_text(encoding="utf-8")  # hides the Ko-fi link there
