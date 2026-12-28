@@ -17,9 +17,9 @@ LABELS = {  # how a choice is worded when `value.capitalize()` isn't enough
     "3d": "3D WordArt", "grid": "Graph paper", "dots": "Polka dots", "bevel": "Win95 bevel",
     "hexgrid": "Hex grid", "matrix": "Matrix rain", "circuit": "Circuit board", "chamfer": "Cyber panel",
     "brackets": "HUD brackets", "ticks": "Ruler ticks", "neon": "Neon glow",
-    "floyd": "Floyd–Steinberg (smooth)", "atkinson": "Atkinson (crisp, Mac-style)",
-    "static": "TV static", "bayer4": "Ordered 4×4 (crosshatch)", "bayer8": "Ordered 8×8 (finer)",
-    "threshold": "Hard cutoff (flat art)",
+    "floyd": "Diffusion (photos)", "atkinson": "Classic Mac (crisp)",
+    "static": "TV static", "bayer4": "Pattern, coarse", "bayer8": "Pattern, fine",
+    "threshold": "Line art (black & white)",
     "only": "Image only", "left": "Left of text", "right": "Right of text",
     "top": "Above text", "bottom": "Below text", "behind": "Behind text",
 }
@@ -138,9 +138,10 @@ LAYER_FIELDS = (
     Field("crop_y", "slider", "Crop down", "image", minimum=0, maximum=100, show_when=("fit", ("cover",)),
           tip="Which part of the picture fills the box: 0 keeps its top, 100 its bottom"),
     Field("dither", "choice", "Dither", "image", choices=_choices(spec.DITHERS + ("threshold",)), gate="threshold",
-          tip="Floyd–Steinberg is smooth and best for photos; Atkinson is crisper, with the punchy\n"
-              "look of the first Macs; ordered dithering gives the regular crosshatch of 90s handheld\n"
-              "cameras; a hard cutoff suits flat-colour art."),
+          tip="How greys become black and white dots. Diffusion (Floyd–Steinberg) is the smoothest:\n"
+              "use it for photos and greys. Classic Mac (Atkinson) is crisper, with the punchy look of\n"
+              "the first Macs. Pattern (ordered Bayer, 4×4 or 8×8) gives the regular crosshatch of 90s\n"
+              "handheld cameras. Line art uses no dots: each pixel is black or white, set by Cutoff."),
     Field("threshold", "slider", "Cutoff", "image", minimum=0, maximum=255, default=160,
           show_when=("dither", ("threshold",)), tip="Pixels lighter than this print white, darker print black"),
     Field("brightness", "slider", "Brightness", "image", minimum=-100, maximum=100,

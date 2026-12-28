@@ -64,8 +64,9 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   shows: the label's edges do the cropping. *Fill the box* crops to the box instead, with *Crop across* and *Crop down*
   choosing the part (text over it gets a white halo). Phone photos keep their orientation; big ones are shrunk to
   1600 px when added.
-- **Picture looks:** Floyd–Steinberg, Atkinson (the crisp first-Mac look), ordered (Bayer) crosshatch or hard-cutoff
-  dithering; brightness, contrast, gamma, pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so
+- **Picture looks:** *Diffusion* (Floyd–Steinberg, for photos and greys), *Classic Mac* (Atkinson, crisp), *Pattern* coarse
+  or fine (ordered Bayer crosshatch) or *Line art* (plain black and white, no dots); brightness, contrast, gamma,
+  pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so
   the paper and the layers below show through; **Remove background** does the same for a flat-colour background (a
   screenshot, a logo on white) with one slider.
 - **Posters:** *File → Print as poster…* prints the whole label, enlarged, across 2 to 9 stickers (or only its picture).
