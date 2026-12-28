@@ -1,0 +1,25 @@
+Dotlab is a fun label studio with a Y2K look. Design a label on your phone, see every dot before it prints, and send it to your printer over Bluetooth.
+
+YOU NEED THE RIGHT PRINTER
+Dotlab prints on the ORGBRO T003 thermal label printer, the only model supported so far. Without one you can still design labels and save them as images.
+
+MAKE A LABEL
+• Text in 29 bundled fonts: cyber, pixel, early web, gothic and more
+• Effects such as shadow, outline, 3D, glitch and neon
+• Pictures and photos turned into crisp black and white dots
+• QR codes for links, Wi-Fi or a few words
+• Pixel stickers, borders and patterned backgrounds
+• A doodle tab for drawing by hand
+
+PRINT IT
+• The preview shows the dots the printer will burn
+• Print one label, many copies, or a poster across several stickers
+• Save a label as an image and open it again later to edit it
+
+PICK A LOOK
+Candy blue, hot pink, vaporwave, gunmetal, handheld green or plain.
+
+PRIVATE AND FREE
+No account, no ads, no analytics. Your labels and pictures stay on your device. Dotlab needs an internet connection the first time it opens, and a browser such as Chrome on your phone.
+
+Dotlab is an open-source hobby project. It is not affiliated with or endorsed by ORGBRO.

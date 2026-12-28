@@ -432,8 +432,11 @@ async function main() {
     $("about-author").href = app.author_url;
     $("about-kofi").href = app.kofi_url;
     $("about-apk").href = app.android_url;
-    // not inside the Android app itself, nor an installed copy of the page
-    $("about-android").hidden = matchMedia("(display-mode: standalone)").matches;
+    // Not inside the Android app itself, nor an installed copy of the page. Google Play doesn't allow donation links that
+    // bypass its billing. The app is known by its referrer too: it isn't standalone when Android shows the browser's bar.
+    const installed = matchMedia("(display-mode: standalone)").matches || document.referrer.startsWith("android-app://co.bugueno.dotlab");
+    $("about-android").hidden = installed;
+    $("about-donate").hidden = installed;
     $("about").showModal();
   }
   for (const [id, key] of [["about-repo", "repo_url"], ["about-author", "author_url"], ["about-kofi", "kofi_url"], ["about-apk", "android_url"]]) {

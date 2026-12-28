@@ -43,5 +43,15 @@ Android hides the bar only if `https://dotlab.bugueno.co/.well-known/assetlinks.
 app. `tests/test_web_site.py` checks it matches `fingerprints` here. On Google Play, Google re-signs the app with its own
 key: add that key's SHA-256 (Play Console → Test and release → App integrity) to both files.
 
-**Before a Play release:** Help → About links to Ko-fi. Google Play has rejected apps for donation links that bypass
-its billing, so hide that link inside the Play app (or remove it there) before submitting.
+## Google Play
+
+The listing is in [`fastlane/metadata/android/en-US`](../fastlane/metadata/android/en-US): title, descriptions, release
+notes (`changelogs/<appVersionCode>.txt`), icon, feature graphic and phone screenshots. The privacy policy is
+https://dotlab.bugueno.co/privacy.html (source: `src/dotlab/web/privacy.html`); keep it true when the page starts to
+store or send something new.
+
+- **Donations:** the About box hides its Ko-fi link inside the app (`showAbout` in `main.js`), because Google Play has
+  rejected apps for donation links that bypass its billing.
+- **Reviewers have no printer:** say so under App access, and that designing, previewing and saving labels work without
+  one. `https://dotlab.bugueno.co/?printer=test` shows what would print.
+- **Signing:** after the first upload, add Play's key to both files (see "The browser bar").
