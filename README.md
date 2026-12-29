@@ -28,7 +28,7 @@ story on every system. In the browser that means Web Bluetooth (BLE), or on desk
 
 | Device | Browser | Print from the page? |
 |---|---|---|
-| **Android** | Chrome or Edge, or the [Android app](https://github.com/MiNombreEsPablo/dotlab/releases/latest/download/dotlab.apk) | ✅ Works. Tested on a Pixel 7a with the real printer. |
+| **Android** | Chrome or Edge, or the [Android app](https://github.com/bugbros/dotlab/releases/latest/download/dotlab.apk) | ✅ Works. Tested on a Pixel 7a with the real printer. |
 | **Windows** | Chrome or Edge | ❔ Should work (Web Bluetooth, or Bluetooth serial after pairing). Not tested yet. |
 | **macOS** | Chrome or Edge | ❔ Should work. Not tested yet. |
 | **ChromeOS** | Chrome | ❔ Should work. Not tested. |
@@ -84,7 +84,7 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   image viewer or editor opens it as a picture; Dotlab opens it again for editing (*Open label*, or drop it on the
   page). *Copy image* puts the label on the clipboard, at printed size or enlarged 4×.
 - **Installable:** *Help → Install app…* (or your browser's Install / Add to Home screen) gives Dotlab its own icon and a window without the browser bar. It is the same page, so it still updates itself and still works offline; installing is optional.
-- **Android app:** [download the APK](https://github.com/MiNombreEsPablo/dotlab/releases/latest/download/dotlab.apk)
+- **Android app:** [download the APK](https://github.com/bugbros/dotlab/releases/latest/download/dotlab.apk)
   (allow your browser to install unknown apps when Android asks). It opens the same page full screen, so it is always
   up to date; Google Play may come later.
 - Looks: Y2K candy plastic in blue or pink, pastel Vaporwave, gunmetal with LCD-green text, a four-shade olive "handheld" look, or a plain, light

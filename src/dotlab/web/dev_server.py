@@ -37,7 +37,7 @@ def licenses_text() -> str:
     """The project's licence and the licence of every bundled font family, for the site to publish with them."""
     licence = PACKAGE.parent.parent / "LICENSE"  # in a checkout; an installed copy keeps it in its dist-info instead
     parts = ["Dotlab is MIT licensed:\n\n" + (licence.read_text(encoding="utf-8").strip() if licence.is_file()
-                                                          else "see https://github.com/MiNombreEsPablo/dotlab/blob/main/LICENSE")]
+                                                          else "see https://github.com/bugbros/dotlab/blob/main/LICENSE")]
     folder = FONTS / "LICENSES"
     parts.append("The bundled fonts are open source; each family's licence follows.")
     for path in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
