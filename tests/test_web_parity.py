@@ -22,6 +22,7 @@ from PIL import Image
 from dotlab import api, doodle, layers, spec
 
 ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = "{package}"  # in a case: the folder of the dotlab package, which is another one in Pyodide
 PYODIDE = os.environ.get("DOTLAB_PARITY_PYODIDE")
 
 pytestmark = pytest.mark.skipif(not PYODIDE, reason="set DOTLAB_PARITY_PYODIDE to a folder with `npm install pyodide`")
@@ -51,6 +52,8 @@ def _cases() -> dict:
             layers.Layer("sticker", 60, 130, name="cat", scale=4, **look)])}
     cases["layers inverted"] = {"background": "checker", "layers": layers.encode([
         layers.Layer("text", text="White", invert=True), layers.Layer("sticker", 10, 10, name="star", scale=3, invert=True)])}
+    for shape in spec.SHAPES:  # a picture both engines have, at its own size (256 dots: no resize), cut to each shape
+        cases[f"shape {shape}"] = {"layers": layers.encode([layers.Layer("image", 60, -16, 256, 256, path=f"{PACKAGE}/assets/icon-256.png", shape=shape)])}
     return cases
 
 
@@ -76,7 +79,8 @@ def test_the_web_engine_draws_the_same_dots_as_the_native_one(tmp_path):
         capture_output=True, text=True, timeout=600)
     assert node.returncode == 0, node.stdout[-2000:] + node.stderr[-2000:]
     web = json.loads((tmp_path / "out.json").read_text())
-    native = {name: hashlib.sha256(api.preview_pixels(raw)).hexdigest()[:16] for name, raw in cases.items()}
+    native = {name: hashlib.sha256(api.preview_pixels(json.dumps(raw).replace(PACKAGE, str(ROOT / "src" / "dotlab")))).hexdigest()[:16]
+              for name, raw in cases.items()}
     assert set(web) == set(native)
     differing = sorted(name for name in native if native[name] != web[name])
     assert not differing, f"{len(differing)} of {len(native)} labels differ between Pyodide and the native engine: {differing}"
