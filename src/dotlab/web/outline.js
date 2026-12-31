@@ -130,31 +130,39 @@ export function createOutlineDialog({ engine, say }) {
   };
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
-  use.addEventListener("click", () => dialog.close("use"));
-  $("outline-cancel").addEventListener("click", () => dialog.close(""));
-  dialog.addEventListener("cancel", () => { dialog.returnValue = ""; }); // (Escape)
-  dialog.addEventListener("close", () => {
-    const text = dialog.returnValue === "use" ? toText(line) : null;
+  // An opening ends here, at once. The browser's own "close" event comes a little later, when the window may already be
+  // open again: it only counts when the window is closed (Escape), or it would end the new opening.
+  function finish(text) {
+    if (!done) return;
+    const tell = done;
+    done = null;
     drawing = null;
     if (picture) picture.close();
     picture = null;
-    if (done) done(text);
-    done = null;
-  });
+    if (dialog.open) dialog.close();
+    tell(text);
+  }
+  use.addEventListener("click", () => finish(toText(line)));
+  $("outline-cancel").addEventListener("click", () => finish(null));
+  dialog.addEventListener("close", () => { if (!dialog.open) finish(null); });
 
   // -> the new line's text, or null when nothing should change
-  async function draw(path, text) {
+  function draw(path, text) {
+    finish(null); // (closed with Escape a moment ago, and its "close" event is still to come)
     line = [];
     context.clearRect(0, 0, canvas.width, canvas.height);
     use.disabled = true;
     $("outline-status").textContent = "Loading the picture…";
-    dialog.returnValue = "";
     let closed = false;
     const answer = new Promise((resolve) => { done = (result) => { closed = true; resolve(result); }; });
     dialog.showModal(); // before loading, so nothing behind it can change meanwhile (another layer selected, say)
+    load(path, text, () => closed);
+    return answer; // (which doesn't wait for the picture: it can be cancelled before)
+  }
+  async function load(path, text, closed) {
     try {
       const loaded = await createImageBitmap(new Blob([await engine.pictureBytes(path)]), { imageOrientation: "from-image" });
-      if (closed) loaded.close(); // (cancelled while it loaded)
+      if (closed()) loaded.close(); // (cancelled while it loaded)
       else {
         picture = loaded;
         const scale = LONG_SIDE / Math.max(picture.width, picture.height);
@@ -166,26 +174,22 @@ export function createOutlineDialog({ engine, say }) {
         show();
       }
     } catch (e) {
-      if (!closed) dialog.close("");
+      if (closed()) return;
+      finish(null);
       say(`Couldn't show that picture: ${e.message}`, true);
     }
-    return answer;
   }
 
   function make(field, notify, path) {
     let value = "";
-    let busy = false;
     const button = Object.assign(document.createElement("button"), { type: "button", id: `f-${field.name}`, className: "gel", title: field.tip });
     const name = () => {
       button.textContent = value ? "Draw again…" : "Draw…";
       button.setAttribute("aria-label", value ? "Draw the outline again" : "Draw the outline");
     };
     button.addEventListener("click", async () => {
-      if (busy) return;
       if (!path()) return say("Add a picture first, then draw round the part to keep.");
-      busy = true;
       const text = await draw(path(), value);
-      busy = false;
       if (text === null || text === value) return;
       value = text;
       name();
