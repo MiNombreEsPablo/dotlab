@@ -385,6 +385,12 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 .paper .layers-overlay { position: absolute; inset: 0; touch-action: none; outline: none; }
 .paper .layers-overlay:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .sel-box { position: absolute; box-sizing: border-box; border: 2px dashed var(--focus); pointer-events: none; }
+.snap-guides { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.snap-guide { position: absolute; background: var(--focus); }
+.snap-guide.x { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.snap-guide.y { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.snap-guide.gap.x { bottom: auto; height: 2px; margin: -1px 0 0; } /* one of two equal gaps: a bar from thing to thing */
+.snap-guide.gap.y { right: auto; width: 2px; margin: 0 0 0 -1px; }
 .sel-handle {
   position: absolute; right: -7px; bottom: -7px; width: 12px; height: 12px; box-sizing: border-box;
   background: var(--focus); border: 2px solid var(--screen); cursor: nwse-resize; pointer-events: auto;
