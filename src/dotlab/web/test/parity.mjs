@@ -13,7 +13,7 @@ await py.runPythonAsync(`import micropip\nawait micropip.install(${JSON.stringif
 py.FS.mkdirTree("/pkg/dotlab");
 py.mountNodeFS("/pkg/dotlab", packageDir);
 py.runPython("import sys; sys.path.insert(0, '/pkg')");
-py.globals.set("cases_json", fs.readFileSync(casesPath, "utf8"));
+py.globals.set("cases_json", fs.readFileSync(casesPath, "utf8").replaceAll("{package}", "/pkg/dotlab"));
 const hashes = await py.runPythonAsync(`
 import hashlib, json
 from dotlab import api

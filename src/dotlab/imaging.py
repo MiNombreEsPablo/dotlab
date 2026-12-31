@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageOps, UnidentifiedImageError
 
+from . import shapes
 from .spec import SH, W, LabelSpec
 
 
@@ -257,9 +258,11 @@ def _flat_background(gray: Image.Image, tolerance: int) -> Image.Image:
 def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False) -> Image.Image | None:
     """The see-through parts of `process(spec, box, cover)`, laid out exactly like it (255 = draw the dot, 0 = leave
     what is underneath): the file's own transparency, plus the flat background when `cutout` (0 = off, 1-100 = how
-    far from the edge colour still counts as background). None when nothing is see-through."""
+    far from the edge colour still counts as background), plus what is outside its `shape`. None when nothing is
+    see-through."""
     alpha, cut = load_alpha(spec.image_path), max(0, min(100, getattr(spec, "cutout", 0)))
-    if alpha is None and not cut:
+    shape = getattr(spec, "shape", "none")  # (a label from before layers has none)
+    if alpha is None and not cut and shapes.mask(shape, (1, 1)) is None:
         return None
     def fit(img, size):
         return ImageOps.fit(img, size, centering=crop_centre(spec)) if cover else ImageOps.contain(img, size)
@@ -267,6 +270,9 @@ def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = 
     if cut:
         gone = _flat_background(fit(load_gray(spec.image_path), box), round(cut * 1.2))
         mask = ImageChops.subtract(mask, gone)
+    outline = shapes.mask(shape, mask.size)
+    if outline is not None:  # before the mirror and flip: the shape turns over with the picture
+        mask = ImageChops.darker(mask, outline)
     if spec.mirror:
         mask = ImageOps.mirror(mask)
     if spec.flip:

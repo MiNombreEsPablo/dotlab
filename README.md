@@ -69,6 +69,8 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   pixelate, mirror, flip and invert. **Transparent PNGs stay see-through**, so
   the paper and the layers below show through; **Remove background** does the same for a flat-colour background (a
   screenshot, a logo on white) with one slider.
+- **Picture shapes:** cut a picture to a heart, star, sparkle, burst, oval, arch, hexagon, diamond, rounded corners or torn
+  paper; the paper and the layers below show around it.
 - **Posters:** *File → Print as poster…* prints the whole label, enlarged, across 2 to 9 stickers (or only its picture).
   Text, QR codes and pictures are drawn afresh at the bigger size, so they get sharper, not blockier. The printer leaves a
   blank strip at each sticker's left and right, so the layouts that join the long edges need no trimming there: stickers in a
