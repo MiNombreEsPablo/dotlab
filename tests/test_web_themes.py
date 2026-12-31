@@ -1,6 +1,7 @@
 """The web UI's looks are data (web/themes.css); these checks keep that data complete and in step with the page."""
 import re
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "src" / "dotlab" / "web"
@@ -78,7 +79,8 @@ def test_the_fonts_the_looks_name_are_bundled_and_served():
     served.loader.exec_module(module)
     fonts = set(module.manifest()["fonts"])
     for name in re.findall(r'src: url\("fonts/([^"]+)"\)', THEMES_CSS):
-        assert name.replace("%5B", "[").replace("%5D", "]") in fonts, name
+        assert unquote(name) in fonts, name
+        assert name == quote(unquote(name), safe=""), name  # as encodeURIComponent writes it for a label: one address, one download
 
 
 def test_no_look_follows_the_operating_systems_dark_mode():
