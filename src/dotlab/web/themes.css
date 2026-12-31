@@ -95,7 +95,7 @@
   --banner-text-shadow: 2px 2px 0 #062a6b;
 
   --line: 2px; /* how thick the edges of controls and panes are */
-  --lift: none; /* how a button moves under the mouse (a transform) */
+  --lift: 0px; /* how far a button rises under the mouse */
   --r-ctl: 9px;
   --r-btn: 13px;
   --r-default: 16px;
@@ -282,7 +282,7 @@
   --banner-text-shadow: 2px 2px 0 #003800;
 
   --line: 2px; /* how thick the edges of controls and panes are */
-  --lift: none; /* how a button moves under the mouse (a transform) */
+  --lift: 0px; /* how far a button rises under the mouse */
   --r-ctl: 2px;
   --r-btn: 2px;
   --r-default: 2px;
@@ -380,7 +380,7 @@
   --banner-text-shadow: none;
 
   --line: 2px; /* how thick the edges of controls and panes are */
-  --lift: none; /* how a button moves under the mouse (a transform) */
+  --lift: 0px; /* how far a button rises under the mouse */
   --r-ctl: 0;
   --r-btn: 0;
   --r-default: 0;
@@ -474,7 +474,7 @@
   --banner-text-shadow: none;
 
   --line: 2.5px; /* how thick the edges of controls and panes are */
-  --lift: translateY(-2px); /* how a button moves under the mouse (a transform) */
+  --lift: 2px; /* how far a button rises under the mouse */
   --r-ctl: 10px;
   --r-btn: 12px;
   --r-default: 14px;
@@ -568,7 +568,7 @@
   --banner-text-shadow: none;
 
   --line: 2px; /* how thick the edges of controls and panes are */
-  --lift: none; /* how a button moves under the mouse (a transform) */
+  --lift: 0px; /* how far a button rises under the mouse */
   --r-ctl: 6px;
   --r-btn: 6px;
   --r-default: 6px;
