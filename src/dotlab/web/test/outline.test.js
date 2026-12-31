@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fromText, simplify, thinned, toText, usable } from "../outline.js";
+import { createOutlineDialog, fromText, simplify, thinned, toText, usable } from "../outline.js";
 
 const circle = Array.from({ length: 700 }, (_, i) => [500 + 400 * Math.cos((i / 700) * 2 * Math.PI), 500 + 400 * Math.sin((i / 700) * 2 * Math.PI)]);
 
@@ -40,4 +40,47 @@ test("a tap or a scratch goes round nothing", () => {
   assert.ok(!usable([]) && !usable([[5, 5], [6, 6], [5, 6]]) && !usable([[0, 0], [900, 0], [400, 5]]));
   assert.ok(!usable([[100, 100], [300, 310], [500, 490], [800, 800]]) && !usable([[0, 0], [900, 900], [5, 0]]));
   assert.ok(usable([[0, 0], [900, 900], [860, 940]])); // (thin, but it has an inside)
+});
+
+test("cancelling while the picture loads frees the button at once, and the late picture is dropped", async () => {
+  class Fake extends EventTarget { // just enough of an element
+    open = false;
+    returnValue = "";
+    textContent = "";
+    showModal() { this.open = true; }
+    close(value) { this.open = false; this.returnValue = value; this.dispatchEvent(new Event("close")); }
+    click() { this.dispatchEvent(new Event("click")); }
+    setAttribute() {}
+    getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
+  }
+  const nodes = new Map();
+  const node = (id) => nodes.get(id) || nodes.set(id, new Fake()).get(id);
+  const saved = [globalThis.document, globalThis.createImageBitmap];
+  globalThis.document = { getElementById: node, createElement: () => new Fake() };
+  const closed = [];
+  globalThis.createImageBitmap = async (blob) => ({ width: 30, height: 20, close: async () => closed.push(await blob.text()) });
+  try {
+    const loads = [];
+    const said = [];
+    const engine = { pictureBytes: () => new Promise((resolve, reject) => loads.push({ resolve, reject })) };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const { root: button } = createOutlineDialog({ engine, say: (text) => said.push(text) }).make({ name: "outline", tip: "" }, () => {}, () => "a.png");
+    for (let i = 0; i < 2; i++) { // cancelled twice, before anything has loaded
+      button.click();
+      assert.ok(node("outline").open, `opening ${i + 1}`);
+      node("outline-cancel").click();
+      await settle();
+    }
+    button.click();
+    assert.ok(node("outline").open);
+    loads[0].resolve("first");
+    loads[1].reject(new Error("too late to matter"));
+    await settle();
+    assert.deepEqual([closed, said, node("outline-status").textContent], [["first"], [], "Loading the picture…"]);
+    loads[2].resolve("third");
+    await settle();
+    assert.deepEqual([node("outline").open, node("outline-status").textContent, closed], [true, "", ["first"]]);
+  } finally {
+    [globalThis.document, globalThis.createImageBitmap] = saved;
+  }
 });
