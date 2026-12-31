@@ -14,6 +14,7 @@ import { createMenubar } from "./menus.js";
 import { createHistory } from "./history.js";
 import { latestOnly } from "./latest.js";
 import { createPosterDialog } from "./poster.js";
+import { createTemplatesDialog } from "./templates.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
@@ -407,9 +408,19 @@ async function main() {
     writeForm({}); // every control back to its default: one empty text layer, no doodle
     $("preset").value = "";
     resetDelete();
+    status("New label."); // (before drawing, which may have an error to say)
     await refresh();
-    status("New label.");
   }
+
+  const templates = createTemplatesDialog({ options, engine, colors: previewColors, async use(template) {
+    const replaced = hasContent(spec());
+    writeForm({ ...template.label, density: spec().density }); // (the darkness goes with the printer and its paper, not with the design)
+    $("preset").value = "";
+    resetDelete();
+    form.openTab("layers"); // (where the text and the photo are changed)
+    status([template.wants_picture ? "Now add your photo: Browse, paste or drop one." : "", replaced ? "Undo (Edit menu) brings your last label back." : ""].filter(Boolean).join(" "));
+    await refresh(); // (last: when a font can't be fetched, its error must stay)
+  } });
 
   async function installApp() {
     const offer = window.dotlabInstall;
@@ -455,6 +466,7 @@ async function main() {
   createMenubar($("menubar"), [
     { label: "File", items: [
       { label: "New label", run: newLabel },  // (no shortcut: browsers keep Ctrl+N for a new window)
+      { label: "New from template…", run: templates.open },
       { label: "Open label…", shortcut: "Ctrl+O", run: () => $("label-file").click() },
       { label: "Save…", shortcut: "Ctrl+S", run: saveLabel },  // a PNG any viewer opens, which Dotlab can also reopen and edit
       "-",

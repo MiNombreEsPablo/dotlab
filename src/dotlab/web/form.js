@@ -1,7 +1,7 @@
 // Builds the label's controls from the description in api.options()["form"], so a choice added in Python shows up here
 // without touching this file. The doodle and the printer are not described there; they have their own widgets, and
 // the picture chooser is drawn by a widget the page passes in.
-//   buildForm(schema, defaults, onChange, widgets) -> { tabs, output, read(), write(spec) }
+//   buildForm(schema, defaults, onChange, widgets) -> { tabs, output, read(), write(spec), openTab(id) }
 // onChange(field) is called after the user changes a control; onTab(id) when a tab is opened (also for the first one).
 // widgets.image / doodle / layers / sticker (field, notify) -> a control (below), drawn by the page.
 //
@@ -287,5 +287,6 @@ export function buildForm(schema, defaults, onChange, widgets = {}, onTab = () =
   const output = el("fieldset", { className: "output" }, el("legend", {}, "Output"), ...outputLayout.rows);
   refreshState();
 
-  return { tabs: el("div", { className: "tabs" }, tablist, ...panels), output, paper: paper.rows, read, write, refreshState };
+  return { tabs: el("div", { className: "tabs" }, tablist, ...panels), output, paper: paper.rows, read, write, refreshState,
+    openTab: (id) => select(schema.tabs.findIndex((tab) => tab.id === id), false) };
 }

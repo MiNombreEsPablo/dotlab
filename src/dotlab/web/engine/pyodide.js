@@ -42,6 +42,8 @@ export function createEngine(baseUrl) {
     pictureBytes: (path) => call("pictureBytes", { path }),
     // a label from before layers (an old preset, a remembered label) as the same label made of layers
     migrate: async (spec) => JSON.parse(await call("migrate", { spec: JSON.stringify(spec) })),
+    // what to draw for a template (options.templates) in a list: its label, a sample picture in it if it wants one
+    templateThumbnail: async (key) => JSON.parse(await call("templateThumbnail", { key })),
     // a preset to keep: {name, spec}
     presetEntry: async (name, spec) => JSON.parse(await call("presetEntry", { name, spec: JSON.stringify(spec) })),
     // the label as a label file, a PNG with the design inside ({data: Uint8Array, name}), and back from its bytes (-> the label as an object)

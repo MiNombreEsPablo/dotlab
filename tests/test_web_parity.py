@@ -4,7 +4,7 @@ It needs Node and Pyodide's npm package, and the network (Pyodide fetches its wh
 DOTLAB_PARITY_PYODIDE names a folder where `npm install pyodide@<the version the site uses>` was done (CI's web-parity job
 does this). The cases are the ones checked bit for bit by hand: text in DejaVu Sans, every effect, border and
 background, alignments, a QR code, a doodle; each as the old fields and as the layers the page makes of them, plus layers
-that are turned, tilted, mirrored and inverted. The native qrcode must be the one the site ships. Not here, on purpose: the four fonts whose glyphs sit a dot apart (FreeType
+that are turned, tilted, mirrored and inverted. The native qrcode must be the one the site ships. Not here, on purpose: the fonts whose glyphs sit a dot apart (FreeType
 2.13 in Pyodide, a newer one natively) and pictures that need a non-square resize (a newer Pillow resamples differently).
 Both are documented in AGENTS.md.
 """
@@ -14,16 +14,20 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from dotlab import api, doodle, layers, spec
+from dotlab import api, doodle, layers, spec, templates
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "{package}"  # in a case: the folder of the dotlab package, which is another one in Pyodide
 PYODIDE = os.environ.get("DOTLAB_PARITY_PYODIDE")
+
+SHIFTED_FONTS = {"Orbitron", "Pixelify Sans", "Bungee", "Monoton", "Caveat", "Dancing Script", "Cinzel", "Russo One", "Pirata One",
+                 "Ruslan Display"}  # (see the top of this file)
 
 pytestmark = pytest.mark.skipif(not PYODIDE, reason="set DOTLAB_PARITY_PYODIDE to a folder with `npm install pyodide`")
 
@@ -58,6 +62,8 @@ def _cases() -> dict:
         # square, and that resize differs between Pillow versions (see the top of this file), so the picture is left out
         cases[f"frame {frame}"] = {"layers": layers.encode([layers.Layer("image", 60, 4, 216, 216, path=f"{PACKAGE}/assets/icon-256.png",
                                                                          frame=frame, dither="threshold", threshold=0)])}
+    cases.update({f"template {t.key}": asdict(t.label) for t in templates.TEMPLATES
+                  if not SHIFTED_FONTS & {layer.font for layer in layers.parse(t.label.layers)}})
     return cases
 
 

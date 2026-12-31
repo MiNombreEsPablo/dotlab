@@ -88,6 +88,9 @@ const handlers = {
   async migrate({ spec }) { // a label from before layers -> the same label made of layers (JSON text)
     return api.migrate(spec);
   },
+  async templateThumbnail({ key }) { // the label to draw for a template (JSON text)
+    return api.template_thumbnail(key);
+  },
   async presetEntry({ name, spec }) { // what to keep for a preset: {name, spec}
     return api.preset_entry(name, spec);
   },

@@ -82,6 +82,8 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
 - **Stickers:** 79 one-bit stickers in seven themed groups (signs, hearts and faces, treasure and magic…), most from
   Kenney's 1-Bit Pack, from 1× to 9×.
 - **Doodle:** freehand ink on the label with brushes, spray, outlined or filled shapes, a paint bucket, 18 dither patterns to paint with (bricks, waves, plus signs, TV static…), Shift for straight lines, squares and circles, a snap-to-grid graph paper mode, with undo and redo (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y).
+- **Templates:** *File → New from template…* has 18 labels to start from: name and gift tags, jam and spice jars, guest
+  Wi-Fi with its QR code, moving boxes, a "wanted" poster for your photo… Everything in them can be changed.
 - **Remembers your work:** reopen the page and the label you were designing is back, pictures included. *File → New
   label* starts over, and *Edit → Undo* (Ctrl+Z) takes back any change, a deleted layer or a new label included.
 - **Save and share:** *Save* writes the label as a normal 1-bit **PNG** with the whole design stored inside it. Any
