@@ -93,8 +93,8 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
 - **Android app:** [download the APK](https://github.com/bugbros/dotlab/releases/latest/download/dotlab.apk)
   (allow your browser to install unknown apps when Android asks). It opens the same page full screen, so it is always
   up to date; Google Play may come later.
-- Looks: Y2K candy plastic in blue or pink, pastel Vaporwave, gunmetal with LCD-green text, a four-shade olive "handheld" look, or a plain, light
-  look that ignores your OS theme.
+- Looks: Y2K candy plastic in blue or pink, pastel Vaporwave, gunmetal with LCD-green text, a four-shade olive "handheld" look, the cream
+  and thick ink outlines of [our studio's page](https://bugueno.co/studio/), or a plain, light look that ignores your OS theme.
 
 ## How it works
 

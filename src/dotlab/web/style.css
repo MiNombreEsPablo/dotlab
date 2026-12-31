@@ -55,7 +55,7 @@ body {
   height: 54px;
   padding: 0 16px 0 12px;
   background: var(--banner);
-  border: 2px solid var(--banner-outline);
+  border: var(--line) solid var(--banner-outline);
   border-radius: var(--banner-radius);
   box-shadow: var(--banner-inset);
   overflow: hidden;
@@ -135,7 +135,7 @@ body {
   padding: 6px 10px;
   color: var(--tip-text);
   background: var(--tip-bg);
-  border: 2px solid var(--tip-border);
+  border: var(--line) solid var(--tip-border);
   border-radius: 6px;
 }
 
@@ -150,7 +150,7 @@ body {
   color: var(--tab-unselected);
   font: bold clamp(11.5px, 3.3vw, 14px) var(--font);
   background: var(--btn-off);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-bottom: 0;
   border-radius: var(--r-tab) var(--r-tab) 0 0;
@@ -160,10 +160,10 @@ body {
 .tab:hover { background: var(--btn-hot); box-shadow: inset 0 3px 0 var(--tab-accent); }
 .tab[aria-selected="true"] { margin-top: 0; padding-top: 8px; color: var(--text); background: var(--tab-selected); box-shadow: inset 0 3px 0 var(--tab-accent); }
 .panel {
-  margin-top: -2px;
+  margin-top: calc(-1 * var(--line)); /* over the tabs' lower edge */
   padding: 10px 12px 12px;
   background: var(--panel);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-pane);
   border-top-left-radius: 0;
@@ -183,7 +183,7 @@ textarea, select, .pick, input:not([type="checkbox"]) {
   font: inherit;
   color: var(--input-text);
   background: var(--input-bg);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--inset);
   border-radius: var(--r-ctl);
 }
@@ -209,7 +209,7 @@ option, optgroup { background: var(--input-bg); color: var(--input-text); }
   position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 2px);
   max-height: min(60vh, 28rem); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
   color: var(--input-text); background: var(--input-bg);
-  border: 2px solid var(--focus-border); border-radius: var(--r-ctl);
+  border: var(--line) solid var(--focus-border); border-radius: var(--r-ctl);
   box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
 }
 .pick-heading { padding: 4px 10px; font-weight: bold; color: var(--tab-unselected); }
@@ -226,7 +226,7 @@ input[type="checkbox"] {
   height: var(--led-size);
   margin: 0;
   background: var(--led-off);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--inset);
   border-radius: var(--led-radius);
   cursor: pointer;
@@ -248,7 +248,7 @@ fieldset.output {
   margin: 14px 0 0;
   padding: 6px 12px 12px;
   background: var(--panel);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-pane);
 }
@@ -258,7 +258,7 @@ fieldset.output legend {
   color: var(--btn-text);
   font-weight: bold;
   background: var(--btn);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-title);
 }
@@ -271,7 +271,7 @@ fieldset.output legend {
   margin: 12px 0 0;
   padding: 10px 12px 8px;
   background: var(--panel); /* a solid dock: a fade would show as a block against the window's own gradient */
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-pane);
   box-shadow: var(--dock-shadow);
@@ -288,7 +288,7 @@ fieldset.output legend {
   color: var(--default-text);
   font: bold 17px var(--font);
   background: var(--default-bg);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--default-border);
   border-radius: var(--r-default);
   cursor: pointer;
@@ -302,6 +302,11 @@ fieldset.output legend {
 #status:empty, #poster-status:empty, #outline-status:empty { display: none; }
 #status.error, #poster-status.error { color: var(--error); }
 #status.error::before, #poster-status.error::before { content: "⚠ "; } /* an error is never told apart by colour alone */
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { /* a look may lift its buttons under the mouse (--lift) */
+  .gel, #print { transition: transform .15s; }
+  .gel:hover:not(:disabled, :active), #print:hover:not(:disabled, :active) { transform: var(--lift); }
+}
 
 /* sliders: an inset track filled up to the handle, a gel handle */
 input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 20px; padding: 0; background: none; border: 0; border-radius: 0; --fill: 0%; }
@@ -324,7 +329,7 @@ input[type="range"]:disabled { opacity: 0.5; background: none; border: 0; }
   color: var(--btn-text);
   font: bold 13px var(--font);
   background: var(--btn);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-btn);
   cursor: pointer;
@@ -352,7 +357,7 @@ body.dropping .bezel { outline: 3px dashed var(--focus); outline-offset: 4px; }
 details.sticker-group > summary { margin-top: 4px; padding: 6px 0; font-size: 0.9em; cursor: pointer; }
 details.sticker-group[open] > summary { margin-bottom: 4px; }
 .stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
-.sticker { padding: 4px; line-height: 0; background: var(--btn); border: 2px solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer; }
+.sticker { padding: 4px; line-height: 0; background: var(--btn); border: var(--line) solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer; }
 .sticker canvas { width: 28px; height: 28px; image-rendering: pixelated; background: #fff; border-radius: 3px; }
 .sticker:hover { border-color: var(--hover-border, var(--raised)); }
 .sticker[aria-pressed="true"] { border-color: var(--focus); background: var(--btn-down); }
@@ -373,7 +378,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 .layer-row {
   flex: 1 1 auto; min-width: 0; display: flex; gap: 8px; align-items: baseline; padding: 4px 8px;
   color: var(--btn-text); font: inherit; text-align: left; background: var(--btn);
-  border: 2px solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer;
+  border: var(--line) solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer;
 }
 .layer-row:hover { border-color: var(--hover-border, var(--raised)); }
 .layer-row[aria-pressed="true"] { border-color: var(--focus); background: var(--btn-down); }
@@ -417,7 +422,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
   gap: 2px;
   padding: 2px 6px;
   background: var(--panel);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-pane);
 }
@@ -443,7 +448,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
   padding: 4px;
   list-style: none;
   background: var(--input-bg);
-  border: 2px solid;
+  border: var(--line) solid;
   border-color: var(--raised);
   border-radius: var(--r-pane);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
@@ -480,7 +485,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 }
 
 /* the About box */
-#about, #test-print, #poster, #templates, #outline { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
+#about, #test-print, #poster, #templates, #outline { color: var(--text); background: var(--panel); border: var(--line) solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
 #about::backdrop, #test-print::backdrop, #poster::backdrop, #templates::backdrop, #outline::backdrop { background: rgba(0, 0, 0, 0.45); }
 #about h2, #test-print h2, #poster h2, #templates h2, #outline h2 { margin: 0 0 8px; font-size: 1.15rem; }
 #about a { color: var(--text); }
@@ -499,7 +504,7 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 .template-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .template {
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px; color: var(--btn-text); font: inherit;
-  background: var(--btn); border: 2px solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer;
+  background: var(--btn); border: var(--line) solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer;
 }
 .template:hover { border-color: var(--hover-border, var(--raised)); }
 .template:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

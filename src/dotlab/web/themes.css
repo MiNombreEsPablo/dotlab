@@ -2,8 +2,8 @@
    only says where to use them. A theme is chosen by data-theme on <html> (web/themes.js). Values come from the page's original Y2K
    look.
 
-   Y2K Blue is the default (:root). Y2K Pink changes colours only, so it overrides just those. Gunmetal, Handheld and
-   System define every token themselves, so nothing leaks into them from the candy plastic.
+   Y2K Blue is the default (:root). Y2K Pink changes colours only, so it overrides just those. Gunmetal, Handheld,
+   Bug Brothers and System define every token themselves, so nothing leaks into them from the candy plastic.
 
    Tokens whose value is a border-color list (--raised, --inset, --focus-border, --default-border, ...) hold one colour
    (a flat edge) or four (top right bottom left: a bevel with a light and a dark side). */
@@ -11,6 +11,7 @@
 @font-face { font-family: "Orbitron"; src: url("fonts/Orbitron%5Bwght%5D.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: "VT323"; src: url("fonts/VT323-Regular.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Pixelify Sans"; src: url("fonts/PixelifySans%5Bwght%5D.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Fredoka"; src: url("fonts/Fredoka%5Bwdth,wght%5D.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
 
 /* ---- Y2K Blue: iMac-G3 candy plastic -------------------------------------------------------------------------------- */
 :root, :root[data-theme="y2k-blue"] {
@@ -93,6 +94,8 @@
   --banner-color: #ffffff;
   --banner-text-shadow: 2px 2px 0 #062a6b;
 
+  --line: 2px; /* how thick the edges of controls and panes are */
+  --lift: none; /* how a button moves under the mouse (a transform) */
   --r-ctl: 9px;
   --r-btn: 13px;
   --r-default: 16px;
@@ -278,6 +281,8 @@
   --banner-color: #00e000;
   --banner-text-shadow: 2px 2px 0 #003800;
 
+  --line: 2px; /* how thick the edges of controls and panes are */
+  --lift: none; /* how a button moves under the mouse (a transform) */
   --r-ctl: 2px;
   --r-btn: 2px;
   --r-default: 2px;
@@ -374,6 +379,8 @@
   --banner-color: var(--p);
   --banner-text-shadow: none;
 
+  --line: 2px; /* how thick the edges of controls and panes are */
+  --lift: none; /* how a button moves under the mouse (a transform) */
   --r-ctl: 0;
   --r-btn: 0;
   --r-default: 0;
@@ -381,6 +388,100 @@
   --r-tab: 0;
   --r-title: 0;
   --r-bezel: 10px;
+  --glow: none; /* a halo round the preview */
+  --dock-shadow: none; /* under the Print dock */
+  --power-on: none; /* the screen waking up */
+}
+
+/* ---- Bug Brothers: the studio's own page (bugueno.co/studio): cream paper, thick ink outlines, flat colour ------------ */
+:root[data-theme="bug-brothers"] {
+  color-scheme: light;
+  --font: "Fredoka", "Arial Rounded MT Bold", "Verdana", sans-serif;
+  --font-size: 15px;
+  --text: #17353b;
+  --btn-text: var(--text);
+  --raised: #17353b;
+  --inset: #17353b;
+  --window: #fff4dc;
+  --window-bottom: #fff4dc;
+  --panel: #fffdf7;
+
+  --btn: #fffdf7;
+  --btn-hot: #ffe2a8;
+  --btn-down: #ffd184;
+  --btn-off: #f3e8cf;
+  --hover-border: #17353b;
+  --dis-text: #7d8a88;
+  --placeholder: #5f7376;
+  --dis-border: #c3c4b8;
+
+  --default-bg: #17353b; /* the Print button: solid ink, as the page's main buttons */
+  --default-bg-down: #24505a;
+  --default-text: #fff4dc;
+  --default-border: #17353b;
+  --default-hover: #f0592a;
+  --default-dis-text: #6b7a79;
+  --default-dis-border: #c3c4b8;
+
+  --input-bg: #ffffff;
+  --input-text: #17353b;
+  --input-dis-bg: #f3e8cf;
+  --focus: #1f7fd6; /* blue, not ink: every edge is ink already */
+  --focus-border: #1f7fd6;
+  --select-bg: #1b6fbe;
+  --select-text: #ffffff;
+  --select-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%2317353b' stroke-width='2.2'/></svg>");
+  --slider-fill: #1f7fd6;
+  --slider-handle: #fffdf7;
+
+  --tab-unselected: #47616a;
+  --tab-selected: #fffdf7;
+  --tab-accent: #f0592a;
+
+  --led-on: #1f7fd6;
+  --led-off: #ffffff;
+  --led-on-border: #17353b;
+  --led-dis: #f3e8cf;
+  --led-size: 17px;
+  --led-radius: 5px;
+
+  --bezel: #9fd4f8; /* the sky behind Dotlab's picture on the studio's page */
+  --bezel-border: #17353b;
+  --screen-border: #17353b;
+  --screen: #ffffff;
+  --preview-ink: #000000;
+  --preview-paper: #ffffff;
+  --gap: #f3e8cf;
+  --gap-text: #50666a;
+
+  --status: #14602a;
+  --error: #b3261e;
+  --tip-bg: #ffe2a8;
+  --tip-text: #17353b;
+  --tip-border: #17353b;
+
+  --banner: #1b6fbe;
+  --banner-outline: #17353b;
+  --banner-radius: 16px;
+  --banner-gloss-top: 0;
+  --banner-gloss-bottom: 0;
+  --banner-inset: none;
+  --banner-font: "Fredoka", "Arial Rounded MT Bold", "Verdana", sans-serif;
+  --banner-size: 26px;
+  --banner-weight: 700;
+  --banner-spacing: 0;
+  --banner-color: #ffffff;
+  --banner-text-shadow: none;
+
+  --line: 2.5px; /* how thick the edges of controls and panes are */
+  --lift: translateY(-2px); /* how a button moves under the mouse (a transform) */
+  --r-ctl: 10px;
+  --r-btn: 12px;
+  --r-default: 14px;
+  --r-pane: 16px;
+  --r-tab: 14px;
+  --r-title: 10px;
+  --r-bezel: 22px;
   --glow: none; /* a halo round the preview */
   --dock-shadow: none; /* under the Print dock */
   --power-on: none; /* the screen waking up */
@@ -466,6 +567,8 @@
   --banner-color: #14213d;
   --banner-text-shadow: none;
 
+  --line: 2px; /* how thick the edges of controls and panes are */
+  --lift: none; /* how a button moves under the mouse (a transform) */
   --r-ctl: 6px;
   --r-btn: 6px;
   --r-default: 6px;
