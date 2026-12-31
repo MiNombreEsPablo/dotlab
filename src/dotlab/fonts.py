@@ -68,6 +68,7 @@ BUNDLED = (
     BundledFont("Pacifico", HAND, {"regular": "Pacifico-Regular.ttf"}, ru=True),
     BundledFont("Dancing Script", HAND, {"regular": "DancingScript[wght].ttf"}, note="variable weight"),
     BundledFont("Amatic SC", HAND, {"regular": "AmaticSC-Bold.ttf"}, ru=True, note="its bold only: the regular is very thin"),
+    BundledFont("Fredoka", DISPLAY, {"regular": "Fredoka[wdth,wght].ttf"}, note="rounded, variable weight; the Bug Brothers look uses it too"),
     BundledFont("Bungee", DISPLAY, {"regular": "Bungee-Regular.ttf"}),
     BundledFont("Black Ops One", DISPLAY, {"regular": "BlackOpsOne-Regular.ttf"}),
     BundledFont("Monoton", DISPLAY, {"regular": "Monoton-Regular.ttf"}),
