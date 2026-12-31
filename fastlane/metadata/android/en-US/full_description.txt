@@ -4,7 +4,7 @@ YOU NEED THE RIGHT PRINTER
 Dotlab prints on the ORGBRO T003 thermal label printer, the only model supported so far. Without one you can still design labels and save them as images.
 
 MAKE A LABEL
-• Text in 29 bundled fonts: cyber, pixel, early web, gothic and more
+• Text in 33 bundled fonts: cyber, pixel, early web, handwriting, gothic and more
 • Effects such as shadow, outline, 3D, glitch and neon
 • Pictures and photos turned into crisp black and white dots
 • QR codes for links, Wi-Fi or a few words
