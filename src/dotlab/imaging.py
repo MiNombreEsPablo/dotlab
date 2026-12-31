@@ -310,6 +310,22 @@ def _flat_background(gray: Image.Image, tolerance: int) -> Image.Image:
     return near.point([255 if v == 128 else 0 for v in range(256)])
 
 
+def _kept_part(size: tuple[int, int], box: tuple[int, int], centre: tuple[float, float]) -> tuple[float, float, float, float]:
+    """What `ImageOps.fit` keeps of a picture of `size` to fill `box`: (left, top, width, height), as shares of it."""
+    ratio = (box[0] * size[1]) / (box[1] * size[0])  # how much wider the box is than the picture
+    wide, high = min(1.0, ratio), min(1.0, 1 / ratio)
+    return (1 - wide) * centre[0], (1 - high) * centre[1], wide, high
+
+
+def _outline(spec, size: tuple[int, int], cover: bool) -> Image.Image | None:
+    """What the picture is cut to, for a fitted picture of `size` dots (before it is mirrored); None when it is whole."""
+    shape = getattr(spec, "shape", "none")  # (a label from before layers has none)
+    if shape != "drawn":
+        return shapes.mask(shape, size)
+    part = _kept_part(load_gray(spec.image_path).size, size, crop_centre(spec)) if cover else (0.0, 0.0, 1.0, 1.0)
+    return shapes.drawn(spec.outline, part, size)
+
+
 def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False) -> Image.Image | None:
     """Which dots of `process(spec, box, cover)` are drawn (255) and which leave what is underneath (0); None when all
     are. A framed picture is as see-through as its frame: a card is solid, whatever is in it."""
@@ -324,8 +340,7 @@ def _picture_mask(spec, box: tuple[int, int], cover: bool) -> Image.Image | None
     far from the edge colour still counts as background), plus what is outside its `shape`. None when nothing is
     see-through."""
     alpha, cut = load_alpha(spec.image_path), max(0, min(100, getattr(spec, "cutout", 0)))
-    shape = getattr(spec, "shape", "none")  # (a label from before layers has none)
-    if alpha is None and not cut and shapes.mask(shape, (1, 1)) is None:
+    if alpha is None and not cut and _outline(spec, (1, 1), False) is None:
         return None
     def fit(img, size):
         return ImageOps.fit(img, size, centering=crop_centre(spec)) if cover else _contain(img, size)
@@ -333,7 +348,7 @@ def _picture_mask(spec, box: tuple[int, int], cover: bool) -> Image.Image | None
     if cut:
         gone = _flat_background(fit(load_gray(spec.image_path), box), round(cut * 1.2))
         mask = ImageChops.subtract(mask, gone)
-    outline = shapes.mask(shape, mask.size)
+    outline = _outline(spec, mask.size, cover)
     if outline is not None:  # before the mirror and flip: the shape turns over with the picture
         mask = ImageChops.darker(mask, outline)
     if spec.mirror:
@@ -391,10 +406,12 @@ def adopt(source, name: str = "") -> str:
 
 
 def shrunk_suffix(source) -> str | None:
-    """None when the picture is small enough to keep as it is; otherwise the suffix `write_smaller` will give it."""
+    """None when the picture can be kept as it is; otherwise (it is big, or a WebP that says it is turned: browsers show
+    that sideways, so the drawing window would too) the suffix `write_smaller` will give it."""
     try:
         with Image.open(source) as img:
-            return (".png" if _has_alpha(img) else ".jpg") if max(img.size) > MAX_SIDE else None
+            turned = img.format == "WEBP" and img.getexif().get(0x0112, 1) != 1  # (0x0112: orientation)
+            return (".png" if _has_alpha(img) else ".jpg") if turned or max(img.size) > MAX_SIDE else None
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         return None  # (not a picture: whoever draws it says so)
 

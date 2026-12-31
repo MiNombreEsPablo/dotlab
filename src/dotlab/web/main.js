@@ -14,6 +14,7 @@ import { createMenubar } from "./menus.js";
 import { createHistory } from "./history.js";
 import { latestOnly } from "./latest.js";
 import { createPosterDialog } from "./poster.js";
+import { createOutlineDialog } from "./outline.js";
 import { createTemplatesDialog } from "./templates.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
@@ -116,7 +117,8 @@ async function main() {
     }
   }
   const picture = createImageWidget(useFile, (text) => status(text, true));
-  const layersUi = createLayersWidget(options, { image: picture.make, choosePicture: picture.choose, fonts: (select) => previewFonts(select, options.fonts), say: status, paper: () => form.read() });
+  const outline = createOutlineDialog({ engine, say: status });
+  const layersUi = createLayersWidget(options, { image: picture.make, outline: outline.make, choosePicture: picture.choose, fonts: (select) => previewFonts(select, options.fonts), say: status, paper: () => form.read() });
   const doodle = createDoodleWidget(options);
   document.querySelector(".paper").append(layersUi.overlay, doodle.overlay);
   let activeTab = "";

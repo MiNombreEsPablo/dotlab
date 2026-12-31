@@ -19,7 +19,7 @@ LABELS = {  # how a choice is worded when `value.capitalize()` isn't enough
     "brackets": "HUD brackets", "ticks": "Ruler ticks", "neon": "Neon glow",
     "floyd": "Diffusion (photos)", "atkinson": "Classic Mac (crisp)",
     "instant": "Instant photo", "film": "Film strip", "tv": "Old TV", "vhs": "VHS tape",
-    "rounded": "Rounded corners", "torn": "Torn paper",
+    "rounded": "Rounded corners", "torn": "Torn paper", "drawn": "Drawn by hand",
     "static": "TV static", "bayer4": "Pattern, coarse", "bayer8": "Pattern, fine",
     "threshold": "Line art (black & white)",
     "only": "Image only", "left": "Left of text", "right": "Right of text",
@@ -48,7 +48,7 @@ class Tab:
 @dataclass(frozen=True)
 class Field:
     name: str  # the LabelSpec field it sets
-    kind: str  # "text" | "textarea" | "choice" | "toggle" | "number" | "slider" | "image" | "doodle" | "layers" | "sticker"
+    kind: str  # "text" | "textarea" | "choice" | "toggle" | "number" | "slider" | "image" | "doodle" | "layers" | "sticker" | "outline"
     label: str
     tab: str  # a tab id, or OUTPUT
     row: str = ""  # fields with the same row title sit side by side under it (Bold and Italic: "Style")
@@ -142,6 +142,8 @@ LAYER_FIELDS = (
           tip="Which part of the picture shows: 0 keeps its top, 100 its bottom"),
     Field("shape", "choice", "Shape", "image", choices=_choices(spec.SHAPES),
           tip="Cuts the picture to a shape; the paper and the layers below show around it"),
+    Field("outline", "outline", "Outline", "image", show_when=(("shape", ("drawn",)),),
+          tip="Draw round the part of the picture to keep"),  # the drawing window is the client's own
     Field("frame", "choice", "Frame", "image", choices=_choices(spec.FRAMES),
           tip="Puts the picture in a frame, inside its box; a shape then cuts the picture in the frame"),
     Field("dither", "choice", "Dither", "image", choices=_choices(spec.DITHERS + ("threshold",)), gate="threshold",

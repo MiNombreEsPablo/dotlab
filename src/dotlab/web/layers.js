@@ -2,7 +2,7 @@
 // stickers), one inspector for whichever is selected, and the selection box over the preview (drag to move, the corner
 // handle resizes, arrows nudge, Delete removes). The Paper (background, border, bars) is the last entry of the list and is
 // edited in the same inspector. The controls of each layer type come from api.options()["form"]["layer_fields"].
-//   createLayersWidget(options, { image(field, notify) -> control, choosePicture(camera), fonts(select) -> destroy,
+//   createLayersWidget(options, { image(field, notify) -> control, outline(field, notify, path) -> control, choosePicture(camera), fonts(select) -> destroy,
 //   say(text, isError), paper() -> the label's border, border_style and bars }) ->
 //     { make(field, notify) -> control, overlay, setPaper(rows), setActive(on), usePicture(path, name, replace, size) -> bool,
 //       syncPaper() (after the label was written), keepSelection() (the next label written keeps the selected layer), paperChanged() (the border or bars changed: layers that fill the old
@@ -308,10 +308,10 @@ export function createLayersWidget(options, hooks) {
     const orient = layerFields.filter((f) => f.tab === "orient");
     const group = [...mine, ...orient, ...box];
     const controls = new Map();
-    const widgets = { image: hooks.image, sticker: stickerPicker };
+    const widgets = { image: hooks.image, sticker: stickerPicker, outline: (field, notify) => hooks.outline(field, notify, () => item.path) };
     for (const field of group) {
       controls.set(field.name, makeControl(field, startValueOf(field, item), edited, widgets));
-      if (field.kind === "image" || field.kind === "sticker") controls.get(field.name).set(item[field.name]); // (widgets start empty)
+      if (["image", "sticker", "outline"].includes(field.kind)) controls.get(field.name).set(item[field.name]); // (widgets start empty)
     }
     const { rows, nodes } = layoutFields(group, controls);
     inspectorControls = { group, controls, nodes };
@@ -745,6 +745,7 @@ export function createLayersWidget(options, hooks) {
       if (size) pictureSizes.set(path, size);
       const item = items[selected];
       if (item && item.t === "image" && (replace || !item.path)) {
+        if (item.path !== path) Object.assign(item, { outline: "", ...(item.shape === "drawn" ? { shape: "none" } : {}) }); // (it was drawn round something in the old one)
         item.path = path;
         fitPicture(item, size);
         syncBox();
