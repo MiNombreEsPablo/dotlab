@@ -7,6 +7,7 @@ export const THEMES = [
   ["vaporwave", "Vaporwave"],
   ["gunmetal", "Gunmetal"],
   ["handheld", "Handheld"],
+  ["bug-brothers", "Bug Brothers"],
   ["system", "Plain"],
 ];
 export const DEFAULT_THEME = THEMES[0][0];
