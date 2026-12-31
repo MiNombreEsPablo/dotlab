@@ -63,12 +63,14 @@ async function withWindow(run) {
   try {
     const [loads, said, stored] = [[], [], []];
     const engine = { pictureBytes: () => new Promise((resolve, reject) => loads.push({ resolve, reject })) };
-    const control = createOutlineDialog({ engine, say: (text) => said.push(text) }).make({ name: "outline", tip: "" }, () => stored.push(control.get()), () => "a.png");
+    const layer = { path: "a.png", outline: "" };
+    const at = { layer }; // what the label has now
+    const control = createOutlineDialog({ engine, say: (text) => said.push(text) }).make({ name: "outline", tip: "" }, () => stored.push(layer.outline), () => at.layer);
     const canvas = node("outline-canvas");
     canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
     const pointer = (type, x, y) => canvas.dispatchEvent(Object.assign(new Event(type), { button: 0, pointerId: 1, clientX: x, clientY: y }));
     await run({
-      loads, said, stored, closed, press: () => control.root.click(), click: (id) => node(id).click(),
+      loads, said, stored, closed, layer, at, press: () => control.root.click(), click: (id) => node(id).click(),
       dialog: node("outline"), status: () => node("outline-status").textContent,
       settle: (ms = 2) => new Promise((resolve) => setTimeout(resolve, ms)),
       stroke() { pointer("pointerdown", 10, 10); pointer("pointermove", 90, 10); pointer("pointermove", 90, 90); pointer("pointerup", 90, 90); },
@@ -110,5 +112,38 @@ for (const [how, shut] of [["Cancel", (w) => w.click("outline-cancel")], ["Escap
     w.press(); // and again, before that one's "close"
     await w.settle(30);
     assert.deepEqual([w.stored, w.closed, w.dialog.open], [["100,100 900,100 900,900"], ["first", "second"], true]);
+  }));
+}
+
+for (const [what, change, kept] of [
+  ["nothing changed", () => {}, true],
+  ["another picture took its place", (w) => { w.layer.path = "b.png"; }, false],
+  ["its layer is gone", (w) => { w.at.layer = null; }, false],
+]) {
+  test(`cut out when ${what} behind the window: ${kept ? "stored" : "not stored, and said so"}`, () => withWindow(async (w) => {
+    w.press();
+    w.loads[0].resolve("picture");
+    await w.settle();
+    w.stroke();
+    change(w);
+    w.click("outline-use");
+    await w.settle();
+    assert.equal(w.layer.outline, kept ? "100,100 900,100 900,900" : "");
+    assert.deepEqual([w.stored.length, w.said.length], kept ? [1, 0] : [0, 1]);
+    w.at.layer = Object.assign(w.layer, { path: "a.png" });
+    w.press(); // the same line again: nothing to store, but a changed picture is still told
+    w.loads[1].resolve("picture");
+    await w.settle();
+    if (!kept) w.stroke();
+    w.click("outline-use");
+    await w.settle();
+    assert.deepEqual([w.stored.length, w.said.length], kept ? [1, 0] : [1, 1]);
+    w.press();
+    w.loads[2].resolve("picture");
+    await w.settle();
+    change(w);
+    w.click("outline-use");
+    await w.settle();
+    assert.deepEqual([w.stored.length, w.said.length], kept ? [1, 0] : [1, 2]);
   }));
 }
