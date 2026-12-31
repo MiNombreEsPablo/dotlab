@@ -13,7 +13,7 @@ import json
 from dataclasses import asdict, replace
 from pathlib import Path, PurePath
 
-from . import __version__, about, bluetooth, composition, doodle, fonts, form, imaging, layers, poster as posters, presets, render, spec, stickers
+from . import __version__, about, bluetooth, composition, doodle, fonts, form, imaging, layers, poster as posters, presets, render, spec, stickers, templates
 from .protocol import STATUS_QUERY, status_problems, tspl  # noqa: F401
 
 
@@ -106,6 +106,11 @@ def poster(raw: str | bytes | dict, layout: str, content: str = "label", fit: st
             b"".join(p.convert("L").tobytes() for p in parts))
 
 
+def template_thumbnail(key: str) -> str:
+    """What to draw for a template in a list of them, as JSON text: its label, with a sample where the user's picture goes."""
+    return label_to_json(templates.thumbnail(key))
+
+
 def label_to_json(label: spec.LabelSpec) -> str:
     """A label as JSON text, the form every client takes."""
     return json.dumps(asdict(label))
@@ -174,6 +179,8 @@ def options() -> str:
                    "defaults": {t: asdict(layers.Layer(t)) for t in layers.TYPES}},
         "poster": {"layouts": [{"key": key, "name": p.name(), "cols": p.cols, "sideways": p.sideways, "trims": p.trims}
                                for key, p in posters.LAYOUTS.items()], "default": posters.DEFAULT_LAYOUT},
+        "templates": [{"key": t.key, "title": t.title, "group": t.group, "wants_picture": t.wants_picture, "label": asdict(t.label)}
+                      for t in templates.TEMPLATES],
         "export": {"scales": [[s, spec.export_size_name(s)] for s in spec.EXPORT_SCALES], "extension": ".png"},
         "app": {"name": "Dotlab", "version": __version__, "repo_url": about.REPO_URL,
                 "issues_url": about.ISSUES_URL, "author_url": about.AUTHOR_URL,

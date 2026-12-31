@@ -480,15 +480,30 @@ details.sticker-group[open] > summary { margin-bottom: 4px; }
 }
 
 /* the About box */
-#about, #test-print, #poster { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
-#about::backdrop, #test-print::backdrop, #poster::backdrop { background: rgba(0, 0, 0, 0.45); }
-#about h2, #test-print h2, #poster h2 { margin: 0 0 8px; font-size: 1.15rem; }
+#about, #test-print, #poster, #templates { color: var(--text); background: var(--panel); border: 2px solid; border-color: var(--raised); border-radius: var(--r-pane); max-width: 26rem; }
+#about::backdrop, #test-print::backdrop, #poster::backdrop, #templates::backdrop { background: rgba(0, 0, 0, 0.45); }
+#about h2, #test-print h2, #poster h2, #templates h2 { margin: 0 0 8px; font-size: 1.15rem; }
 #about a { color: var(--text); }
 #about form, #test-print form { margin: 12px 0 0; text-align: right; }
 /* the test printer (printer/test.js, ?printer=test): the label as it was sent, dot for dot, and the job's commands */
 #test-print { max-width: min(46rem, 94vw); }
 #test-print canvas { display: block; width: 100%; max-width: 768px; image-rendering: pixelated; border: 1px solid; border-color: var(--inset); }
 #test-print pre { margin: 8px 0 0; font-size: 0.8rem; white-space: pre-wrap; }
+
+/* the templates (templates.js): a grid of small labels, under a heading for each group */
+#templates { width: min(46rem, 94vw); max-width: none; }
+#templates > p { margin: 0 0 8px; }
+#templates-list { max-height: 65vh; overflow-y: auto; padding: 3px; } /* (the padding keeps a focus outline from being cut) */
+#templates-list h3 { margin: 12px 0 6px; font-size: 1em; }
+#templates-list h3:first-child { margin-top: 0; }
+.template-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.template {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px; color: var(--btn-text); font: inherit;
+  background: var(--btn); border: 2px solid; border-color: var(--raised); border-radius: var(--r-ctl); cursor: pointer;
+}
+.template:hover { border-color: var(--hover-border, var(--raised)); }
+.template:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.template canvas { display: block; width: 100%; background: var(--screen); border-radius: 3px; }
 
 /* poster mode (poster.js): the stickers as they will be stuck down, a little apart */
 #poster { width: min(40rem, 94vw); max-width: none; }

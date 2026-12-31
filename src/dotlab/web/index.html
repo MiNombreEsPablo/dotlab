@@ -64,7 +64,7 @@
   <section class="stage" aria-label="Preview">
     <div class="bezel">
       <div class="screen">
-        <div class="paper"><canvas id="preview" width="384" height="224" aria-label="Label preview"></canvas><p id="empty" class="empty">Your label shows up here.<br>Add some text or a picture to begin.</p></div>
+        <div class="paper"><canvas id="preview" width="384" height="224" aria-label="Label preview"></canvas><p id="empty" class="empty">Your label shows up here.<br>Add some text or a picture to begin,<br>or pick File → New from template.</p></div>
         <div class="gap" aria-hidden="true">gap between stickers, not printed</div>
       </div>
     </div>
@@ -98,6 +98,12 @@
   <label class="check"><input type="checkbox" id="poster-marks"> Overlap, with alignment marks</label>
   <p id="poster-status" role="status"></p>
   <div class="poster-buttons"><button type="button" id="poster-print" class="gel" disabled>Print</button><button type="button" id="poster-close" class="gel">Close</button></div>
+</dialog>
+<dialog id="templates" aria-labelledby="templates-title">
+  <h2 id="templates-title">Start from a template</h2>
+  <p>Everything in it can be changed afterwards.</p>
+  <div id="templates-list"></div>
+  <form method="dialog" class="poster-buttons"><button class="gel">Close</button></form>
 </dialog>
 <noscript>This app needs JavaScript.</noscript>
 <script type="module" src="main.js"></script>

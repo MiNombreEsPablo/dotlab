@@ -14,6 +14,7 @@ import { createMenubar } from "./menus.js";
 import { createHistory } from "./history.js";
 import { latestOnly } from "./latest.js";
 import { createPosterDialog } from "./poster.js";
+import { createTemplatesDialog } from "./templates.js";
 import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
@@ -411,6 +412,15 @@ async function main() {
     status("New label.");
   }
 
+  const templates = createTemplatesDialog({ options, engine, colors: previewColors, async use(template) {
+    const replaced = hasContent(spec());
+    writeForm({ ...template.label, density: spec().density }); // (the darkness goes with the printer and its paper, not with the design)
+    $("preset").value = "";
+    resetDelete();
+    await refresh();
+    status([template.wants_picture ? "Now add your photo: Browse, paste or drop one." : "", replaced ? "Undo (Edit menu) brings your last label back." : ""].filter(Boolean).join(" "));
+  } });
+
   async function installApp() {
     const offer = window.dotlabInstall;
     if (!offer) { // no one-click offer (iOS, Firefox, or already offered and dismissed): say where the browser keeps it
@@ -455,6 +465,7 @@ async function main() {
   createMenubar($("menubar"), [
     { label: "File", items: [
       { label: "New label", run: newLabel },  // (no shortcut: browsers keep Ctrl+N for a new window)
+      { label: "New from template…", run: templates.open },
       { label: "Open label…", shortcut: "Ctrl+O", run: () => $("label-file").click() },
       { label: "Save…", shortcut: "Ctrl+S", run: saveLabel },  // a PNG any viewer opens, which Dotlab can also reopen and edit
       "-",
