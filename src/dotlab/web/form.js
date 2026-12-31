@@ -3,7 +3,7 @@
 // the picture chooser is drawn by a widget the page passes in.
 //   buildForm(schema, defaults, onChange, widgets) -> { tabs, output, read(), write(spec), openTab(id) }
 // onChange(field) is called after the user changes a control; onTab(id) when a tab is opened (also for the first one).
-// widgets.image / doodle / layers / sticker (field, notify) -> a control (below), drawn by the page.
+// widgets.image / doodle / layers / sticker / outline (field, notify) -> a control (below), drawn by the page.
 //
 // Every control is { root: Element, get(), set(value), disable(bool) } with its value in the label's own units.
 
@@ -83,6 +83,7 @@ export function makeControl(field, startValue, notify, widgets) {
   if (field.kind === "doodle") return widgets.doodle(field, notify);
   if (field.kind === "layers") return widgets.layers(field, notify);
   if (field.kind === "sticker") return widgets.sticker(field, notify);
+  if (field.kind === "outline") return widgets.outline(field, notify);
   if (field.kind === "slider") return makeSlider(field, startValue, notify);
   const id = `f-${field.name}`;
   let input;

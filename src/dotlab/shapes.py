@@ -3,6 +3,9 @@
 Each is an outline (a closed list of points) stretched over the picture, filled here dot by dot rather than by Pillow,
 whose polygon edges changed between versions: the same dots everywhere, the browser included. To add one: name it in
 `spec.SHAPES`, give it an outline in `_OUTLINES` and, if needed, a label in `form.LABELS`.
+
+The shape "drawn" is the user's own line round a part of the picture (`points`, `drawn`). It belongs to the picture, not to
+its box, so it stays round the same thing however the picture is cropped, zoomed or framed.
 """
 from __future__ import annotations
 
@@ -80,20 +83,25 @@ _OUTLINES = {  # name -> the outline for a picture of w x h dots, in a 1 x 1 box
 
 
 def fill(points, size: tuple[int, int]) -> Image.Image:
-    """255 inside a closed outline (points in dots) and 0 outside: a dot is in when its middle is."""
+    """255 inside a closed outline (points in dots) and 0 outside: a dot is in when its middle is. Where the outline goes
+    round twice (a hand overshoots where it started) is inside too, not a hole."""
     w, h = size
-    crossings: list[list[float]] = [[] for _ in range(h)]  # per row of dots: where the outline crosses its middle
+    crossings: list[list[tuple[float, int]]] = [[] for _ in range(h)]  # per row of dots: where the outline crosses its middle, and which way
     for (xa, ya), (xb, yb) in zip(points, points[1:] + points[:1]):
+        way = 1
         if ya > yb:
-            xa, ya, xb, yb = xb, yb, xa, ya
+            xa, ya, xb, yb, way = xb, yb, xa, ya, -1
         for row in range(max(0, math.ceil(ya - 0.5)), min(h, math.ceil(yb - 0.5))):
-            crossings[row].append(xa + (row + 0.5 - ya) * (xb - xa) / (yb - ya))
+            crossings[row].append((xa + (row + 0.5 - ya) * (xb - xa) / (yb - ya), way))
     dots = bytearray(w * h)
     for row, found in enumerate(crossings):
         found.sort()
-        for start, end in zip(found[::2], found[1::2]):
+        turns = 0
+        for (start, way), (end, _) in zip(found, found[1:]):
+            turns += way
             a, b = (min(w, max(0, math.ceil(x - 0.5))) for x in (start, end))
-            dots[row * w + a:row * w + b] = b"\xff" * (b - a)
+            if turns and a < b:
+                dots[row * w + a:row * w + b] = b"\xff" * (b - a)
     return Image.frombytes("L", size, bytes(dots))
 
 
@@ -105,3 +113,34 @@ def mask(name: str, size: tuple[int, int]) -> Image.Image | None:
         return None
     w, h = size
     return fill([(x * w, y * h) for x, y in _OUTLINES[name](w, h)], size)
+
+
+GRID = 1000  # a drawn point is in thousandths of the picture's width and height
+MAX_POINTS = 1000  # of a drawn line; the page sends far fewer
+SMALLEST = 20  # a drawn line must reach at least this far each way: less is a slip of the hand
+
+
+@functools.lru_cache(maxsize=16)
+def points(text: str) -> tuple[tuple[int, int], ...]:
+    """The points of a drawn line ("x,y x,y ...", in thousandths of the picture as it is in its file), or () when there
+    is nothing usable there: stored files may be hand-edited."""
+    found = []
+    for pair in text.split()[:MAX_POINTS]:
+        x, comma, y = pair.partition(",")
+        if not (comma and x.isdecimal() and y.isdecimal() and len(pair) < 12):
+            return ()
+        found.append((min(GRID, int(x)), min(GRID, int(y))))
+    if len(found) < 3 or any(max(side) - min(side) < SMALLEST for side in zip(*found)):
+        return ()
+    return tuple(found)
+
+
+@functools.lru_cache(maxsize=16)
+def drawn(text: str, part: tuple[float, float, float, float], size: tuple[int, int]) -> Image.Image | None:
+    """255 inside a drawn line and 0 outside, for a picture of which `part` (left, top, width, height, as shares of the
+    whole) is shown in `size` dots; None without a usable line. The image is shared: never modify it."""
+    line = points(text)
+    if not line:
+        return None
+    left, top, wide, high = part
+    return fill([((x / GRID - left) / wide * size[0], (y / GRID - top) / high * size[1]) for x, y in line], size)

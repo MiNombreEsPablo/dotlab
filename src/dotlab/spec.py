@@ -24,7 +24,7 @@ BACKGROUNDS = (
 )
 IMAGE_LAYOUTS = ("only", "left", "right", "top", "bottom", "behind")  # image + text arrangement
 DITHERS = ("floyd", "atkinson", "bayer4", "bayer8")  # images; a hard cutoff is `threshold`
-SHAPES = ("none", "rounded", "oval", "arch", "heart", "star", "sparkle", "burst", "hexagon", "diamond", "torn")  # what a picture is cut to, see shapes.py
+SHAPES = ("none", "rounded", "oval", "arch", "heart", "star", "sparkle", "burst", "hexagon", "diamond", "torn", "drawn")  # what a picture is cut to, see shapes.py
 FRAMES = ("none", "instant", "film", "tv", "vhs")  # what a picture is framed as, see frames.py
 BORDER_STYLES = ("solid", "double", "dotted", "checker", "bevel", "marquee", "chamfer", "brackets", "ticks")
 

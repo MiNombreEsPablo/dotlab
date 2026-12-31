@@ -99,6 +99,13 @@
   <p id="poster-status" role="status"></p>
   <div class="poster-buttons"><button type="button" id="poster-print" class="gel" disabled>Print</button><button type="button" id="poster-close" class="gel">Close</button></div>
 </dialog>
+<dialog id="outline" aria-labelledby="outline-title">
+  <h2 id="outline-title">Draw round the part to keep</h2>
+  <canvas id="outline-canvas" role="img" aria-label="The picture, to draw on with a mouse, a pen or a finger"></canvas>
+  <p>Go all the way round in one go; the ends join by themselves. Draw again to start over.</p>
+  <p id="outline-status" role="status"></p>
+  <div class="poster-buttons"><button type="button" id="outline-use" class="gel" disabled>Cut it out</button><button type="button" id="outline-cancel" class="gel">Cancel</button></div>
+</dialog>
 <dialog id="templates" aria-labelledby="templates-title">
   <h2 id="templates-title">Start from a template</h2>
   <p>Everything in it can be changed afterwards.</p>
