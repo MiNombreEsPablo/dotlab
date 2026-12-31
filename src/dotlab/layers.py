@@ -59,6 +59,7 @@ class Layer:
     crop_x: int = 50  # with fit "cover": which part of the picture is kept, 0 = its left edge .. 100 = its right edge
     crop_y: int = 50  # 0 = its top .. 100 = its bottom
     shape: str = "none"  # what the picture is cut to (spec.SHAPES); outside it is see-through
+    frame: str = "none"  # drawn over and round the picture, inside its box (spec.FRAMES)
     # qr
     data: str = ""
     # sticker (its box is the sticker as drawn: side x scale)
@@ -71,7 +72,7 @@ class Layer:
             image_path=self.path, dither=self.dither, threshold=self.threshold, brightness=self.brightness,
             contrast=self.contrast, gamma=self.gamma, pixelate=self.pixelate, mirror=self.mirror, flip=self.flip,
             invert=self.invert, cutout=self.cutout, crop_x=self.crop_x, crop_y=self.crop_y,
-            shape=self.shape)
+            shape=self.shape, frame=self.frame)
 
     def to_dict(self) -> dict:
         """Only what differs from the defaults (`t` always)."""

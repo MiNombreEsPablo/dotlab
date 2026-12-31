@@ -768,7 +768,9 @@ def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: in
     picture's (turning dots afterwards would break the dither pattern up). Only the part that lands on the label is
     dithered, as with a zoomed one."""
     spec, cover = _picture_spec(layer, k), layer.fit == "cover"
-    gray = _turn(_fitted_picture(spec, (cw, ch), cover), layer.rot)
+    whole = _fitted_picture(spec, (cw, ch), cover)
+    over = imaging.overlay(spec, whole.size)
+    gray = _turn(whole, layer.rot)
     solid = _picture_mask(spec, (cw, ch), cover=cover)
     solid = _turn(solid, layer.rot) if solid is not None else Image.new("L", gray.size, 255)
     gray = gray.rotate(-layer.tilt, Image.Resampling.BICUBIC, expand=True, fillcolor=255)
@@ -780,6 +782,9 @@ def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: in
         return
     rect = imaging.aligned((a, c, b, d), spec)
     img.paste(imaging.finish(gray.crop(rect), spec), (tx + rect[0], ty + rect[1]), solid.crop(rect))
+    if over is not None:  # the frame, turned as the picture is (it is black and white already)
+        ink, covers = (_tilted(_turn(part, layer.rot), layer.tilt, fill) for part, fill in zip(over, (255, 0)))
+        img.paste(ink.crop(rect), (tx + rect[0], ty + rect[1]), covers.crop(rect))
 
 
 def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1) -> None:
@@ -802,6 +807,9 @@ def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int,
             270: (fw - d, a, fw - c, b)}[layer.rot]  # the same, before the quarter turn
     u0, v0, u1, v1 = rect = imaging.aligned(rect, spec)
     src = imaging.finish(whole.crop(rect), spec)
+    over = imaging.overlay(spec, whole.size)
+    if over is not None:
+        src.paste(over[0].crop(rect), (0, 0), over[1].crop(rect))
     solid = _picture_mask(spec, (cw, ch), cover=cover)
     at = {0: (u0, v0), 90: (fh - v1, u0), 180: (fw - u1, fh - v1), 270: (v0, fw - u1)}[layer.rot]
     img.paste(_turn(src, layer.rot), (tx + at[0], ty + at[1]), None if solid is None else _turn(solid.crop(rect), layer.rot))

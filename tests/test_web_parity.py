@@ -54,6 +54,10 @@ def _cases() -> dict:
         layers.Layer("text", text="White", invert=True), layers.Layer("sticker", 10, 10, name="star", scale=3, invert=True)])}
     for shape in spec.SHAPES:  # a picture both engines have, at its own size (256 dots: no resize), cut to each shape
         cases[f"shape {shape}"] = {"layers": layers.encode([layers.Layer("image", 60, -16, 256, 256, path=f"{PACKAGE}/assets/icon-256.png", shape=shape)])}
+    for frame in spec.FRAMES:  # black where the frame covers, all white inside: a window isn't always
+        # square, and that resize differs between Pillow versions (see the top of this file), so the picture is left out
+        cases[f"frame {frame}"] = {"layers": layers.encode([layers.Layer("image", 60, 4, 216, 216, path=f"{PACKAGE}/assets/icon-256.png",
+                                                                         frame=frame, dither="threshold", threshold=0)])}
     return cases
 
 
