@@ -305,7 +305,15 @@ fieldset.output legend {
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { /* a look may lift its buttons under the mouse (--lift) */
   .gel, #print { transition: transform .15s; }
-  .gel:hover:not(:disabled, :active), #print:hover:not(:disabled, :active) { transform: var(--lift); }
+  .gel:hover:not(:disabled), #print:hover:not(:disabled) { position: relative; }
+  .gel:hover:not(:disabled, :active), #print:hover:not(:disabled, :active) { transform: translateY(calc(-1 * var(--lift))); }
+  /* the place it left still counts as the button, also while it is pressed: without this its lower edge slips from under
+     the mouse, so it flickers and misses clicks */
+  .gel:hover:not(:disabled)::after, #print:hover:not(:disabled)::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 calc(-1 * var(--line) - var(--lift));
+  }
 }
 
 /* sliders: an inset track filled up to the handle, a gel handle */
