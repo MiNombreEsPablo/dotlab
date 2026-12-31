@@ -698,11 +698,12 @@ def render_large(spec: LabelSpec, k: float) -> Image.Image:
     return img
 
 
-def render_picture(layer: layers.Layer, wide: int, high: int) -> Image.Image:
-    """One picture layer alone, its box the whole of a wide x high canvas (a poster of just the picture)."""
+def render_picture(layer: layers.Layer, wide: int, high: int, fit: str) -> Image.Image:
+    """One picture layer alone, its box the whole of a wide x high canvas, which it fits as `fit` says (a poster of just the
+    picture)."""
     img = Image.new("L", (wide, high), 255)
-    own = (layer.h, layer.w) if layer.rot in (90, 270) else (layer.w, layer.h)
-    layer = replace(layer, x=0, y=0, w=wide, h=high)
+    own = _own_box(layer)
+    layer = replace(layer, x=0, y=0, w=wide, h=high, fit=fit)
     paste = _paste_tilted_picture if layer.tilt else _paste_picture_part
     paste(img, layer, *((high, wide) if layer.rot in (90, 270) else (wide, high)), wide, high, max(1, min(wide / W, high / SH)), own)
     return img
@@ -730,11 +731,16 @@ def _zoomed(layer: layers.Layer, W: int = W, SH: int = SH) -> bool:
     return layer.t == "image" and bool(layer.path) and (layer.w > W or layer.h > SH) and layer.pixelate <= 1
 
 
-def _picture_spec(layer: layers.Layer, k: float, own: tuple[int, int] | None = None):
+def _own_box(layer: layers.Layer) -> tuple[tuple[int, int], bool]:
+    """A layer's box as its content is laid out in it (unturned), and whether a picture fills it."""
+    return (layer.h, layer.w) if layer.rot in (90, 270) else (layer.w, layer.h), layer.fit == "cover"
+
+
+def _picture_spec(layer: layers.Layer, k: float, own: tuple[tuple[int, int], bool] | None = None):
     """The layer's picture settings; on a label enlarged k times its pixelate blocks are k times as big too.
-    `own`: the layer's box on the label itself, before it was enlarged (and unturned)."""
+    `own`: the layer's `_own_box` on the label itself, before a poster changed its size or fit."""
     spec = layer.picture()
-    spec.on_label = (own, layer.fit == "cover") if own else None  # (whether a small picture has a frame is decided there)
+    spec.on_label = own  # (whether a small picture has a frame is decided there)
     if k != 1 and spec.pixelate > 1:
         spec.pixelate = spec.max_block = round(min(imaging.MAX_BLOCK, spec.pixelate) * k)
     return spec
@@ -767,7 +773,7 @@ def _paste_tilted(img: Image.Image, value: Image.Image, alpha: Image.Image, at: 
 
 
 def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1,
-                          own: tuple[int, int] | None = None) -> None:
+                          own: tuple[tuple[int, int], bool] | None = None) -> None:
     """A tilted picture: its gray is turned before it is toned and dithered, so the dots are as clean as an upright
     picture's (turning dots afterwards would break the dither pattern up). Only the part that lands on the label is
     dithered, as with a zoomed one."""
@@ -792,7 +798,7 @@ def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: in
 
 
 def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1,
-                        own: tuple[int, int] | None = None) -> None:
+                        own: tuple[tuple[int, int], bool] | None = None) -> None:
     """A picture layer bigger than the label: only the part of it that lands on the label is toned and dithered (a picture
     zoomed to 3x the label is 9x the dots, and the Atkinson dither is a Python loop). The dots are the ones the whole
     picture would give (tested): it is placed exactly as `_compose_layers` places a picture, the part is worked out in
@@ -880,20 +886,21 @@ def _compose_layers(spec: LabelSpec, k: float = 1) -> Image.Image:
         if layer.t == "sticker" and not framed:
             frame()
             framed = True
-        lw, lh = (layer.h, layer.w) if layer.rot in (90, 270) else (layer.w, layer.h)  # (at the label's own size)
+        own = _own_box(layer)
+        lw, lh = own[0]  # (at the label's own size)
         if k != 1:
             layer = replace(layer, x=round(layer.x * k), y=round(layer.y * k), w=round(layer.w * k), h=round(layer.h * k))
         x, y, w, h = layer.x, layer.y, layer.w, layer.h
         cw, ch = (h, w) if layer.rot in (90, 270) else (w, h)  # the layer's own size, before it is turned
         if layer.t == "image" and layer.path and layer.tilt:  # turned before it is dithered
-            _paste_tilted_picture(img, layer, cw, ch, wide, high, k, (lw, lh))
+            _paste_tilted_picture(img, layer, cw, ch, wide, high, k, own)
             backdrop = backdrop or layer.fit == "cover"
         elif _zoomed(layer, wide, high):  # bigger than the label: only what shows is made
-            _paste_picture_part(img, layer, cw, ch, wide, high, k, (lw, lh))
+            _paste_picture_part(img, layer, cw, ch, wide, high, k, own)
             backdrop = backdrop or layer.fit == "cover"
         elif layer.t == "image" and layer.path:
             cover = layer.fit == "cover"
-            picture = _picture_spec(layer, k, (lw, lh))
+            picture = _picture_spec(layer, k, own)
             src = _turn(_picture(picture, (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
             solid = _picture_mask(picture, (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
             at = (x + (w - src.width) // 2, y + (h - src.height) // 2)

@@ -129,6 +129,30 @@ def test_a_poster_of_only_the_picture_keeps_the_label_s_frame(picture, name):
         assert [p.tobytes() for p in made[0]] != [p.tobytes() for p in made[1]], layout
 
 
+@pytest.mark.parametrize("poster_fit", ["contain", "cover"])
+@pytest.mark.parametrize("size,box,fit,framed", [
+    ((1600, 900), (60, 60), "cover", True), ((800, 600), (50, 50), "cover", True), ((1200, 100), (384, 224), "cover", True),
+    ((1600, 900), (60, 60), "contain", False), ((800, 600), (60, 60), "contain", True), ((300, 200), (39, 39), "cover", False)])
+def test_a_poster_of_only_the_picture_goes_by_the_layer_s_own_fit(picture, size, box, fit, framed, poster_fit):
+    path = picture(size=size)
+    label = [core.LabelSpec(layers=layers.encode([layers.Layer("image", 9, 9, *box, path=path, fit=fit, frame=f)])) for f in ("none", "film")]
+    assert (render.render(label[0]).tobytes() != render.render(label[1]).tobytes()) == framed
+    for layout in ("1x2", "row3", "3x3"):  # (the smallest, the default and the biggest)
+        made = [[p.tobytes() for p in poster.stickers(l, layout, "picture", poster_fit)[1]] for l in label]
+        assert (made[0] != made[1]) == framed, layout
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_frame_on_a_very_thin_poster_picture_does_not_fail(picture, name):
+    for size in ((1200, 4), (1200, 20), (1200, 40), (20, 1200)):
+        label = core.LabelSpec(layers=layers.encode([layers.Layer("image", path=picture(size=size), fit="cover", frame=name)]))
+        for layout in ("1x2", "row3", "3x3"):  # (the smallest, the default and the biggest)
+            poster.stickers(label, layout, "picture", "contain")
+    for side in range(frames.THINNEST, 40):
+        frames.draw(name, (side, side), (40, 40))
+        frames.draw(name, (384, side), (384, 40))
+
+
 def test_the_crop_controls_show_when_a_frame_cuts_the_picture():
     shown = {f.name: dict(f.show_when) for f in form.LAYER_FIELDS}
     for name in ("crop_x", "crop_y"):

@@ -16,6 +16,7 @@ from PIL import Image, ImageChops
 from .shapes import fill, rounded_box
 
 SMALLEST = 40  # the shortest side a frame still makes sense on, in dots; a smaller picture goes without
+THINNEST = 12  # on a poster of only the picture it can get smaller than on the label: under this there is nothing to draw
 
 
 class Art(NamedTuple):
@@ -39,7 +40,7 @@ def window(name: str, size: tuple[int, int], on_label: tuple[int, int] | None = 
     """Where the picture goes in a frame of `size` dots: (x, y, width, height). None for no frame.
     `on_label`: on a poster, the size the picture has on the label: one too small for a frame there has none here either."""
     side = min(size)
-    if name not in _WINDOWS or min(on_label or size) < SMALLEST:
+    if name not in _WINDOWS or min(on_label or size) < SMALLEST or side < THINNEST:
         return None
     left, top, right, bottom = (round(share * side) for share in _WINDOWS[name])
     return left, top, size[0] - left - right, size[1] - top - bottom
