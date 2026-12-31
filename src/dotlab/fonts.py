@@ -40,7 +40,8 @@ class BundledFont:
         return str(FONT_DIR / self.files[key]), "italic" in key
 
 
-CYBER, PIXEL, WEB, DISPLAY, GOTHIC, CLEAN = "Cyber / sci-fi", "Pixel / arcade", "Early web", "Display", "Gothic", "Clean"
+CYBER, PIXEL, WEB, HAND, DISPLAY, GOTHIC, CLEAN = (
+    "Cyber / sci-fi", "Pixel / arcade", "Early web", "Handwriting", "Display", "Gothic", "Clean")
 
 BUNDLED = (
     BundledFont("Orbitron", CYBER, {"regular": "Orbitron[wght].ttf"}, note="variable weight"),
@@ -63,6 +64,10 @@ BUNDLED = (
     BundledFont("Righteous", WEB, {"regular": "Righteous-Regular.ttf"}),
     BundledFont("Yusei Magic", WEB, {"regular": "YuseiMagic-Regular.ttf"}, ja=True, note="marker"),
     BundledFont("Neucha", WEB, {"regular": "Neucha.ttf"}, ru=True, note="hand-drawn"),
+    BundledFont("Caveat", HAND, {"regular": "Caveat[wght].ttf"}, ru=True, note="variable weight"),
+    BundledFont("Pacifico", HAND, {"regular": "Pacifico-Regular.ttf"}, ru=True),
+    BundledFont("Dancing Script", HAND, {"regular": "DancingScript[wght].ttf"}, note="variable weight"),
+    BundledFont("Amatic SC", HAND, {"regular": "AmaticSC-Regular.ttf"}, ru=True, note="thin capitals"),
     BundledFont("Bungee", DISPLAY, {"regular": "Bungee-Regular.ttf"}),
     BundledFont("Black Ops One", DISPLAY, {"regular": "BlackOpsOne-Regular.ttf"}),
     BundledFont("Monoton", DISPLAY, {"regular": "Monoton-Regular.ttf"}),
@@ -92,7 +97,7 @@ BUNDLED = (
 FALLBACK_JA = next(f for f in BUNDLED if f.family == "Zen Kaku Gothic New")
 _BY_FAMILY = {f.family.casefold(): f for f in BUNDLED}
 # Where a font without Russian borrows its Cyrillic: a font of its own style (a font with `ru` keeps its own)
-CYRILLIC_FALLBACK = {CYBER: "Russo One", PIXEL: "Press Start 2P", WEB: "Neucha", DISPLAY: "Dela Gothic One",
+CYRILLIC_FALLBACK = {CYBER: "Russo One", PIXEL: "Press Start 2P", WEB: "Neucha", HAND: "Caveat", DISPLAY: "Dela Gothic One",
                      GOTHIC: "Ruslan Display", CLEAN: "DejaVu Sans"}
 _BY_FILE = {name: f for f in BUNDLED for name in f.files.values()}
 
@@ -117,5 +122,5 @@ def bundled_font(family: str) -> BundledFont | None:
 
 def categories() -> list[tuple[str, list[str]]]:
     """[(category, [family, ...])] in display order, for the GUI picker."""
-    order = (CYBER, PIXEL, WEB, DISPLAY, GOTHIC, CLEAN)
+    order = (CYBER, PIXEL, WEB, HAND, DISPLAY, GOTHIC, CLEAN)
     return [(cat, [f.family for f in BUNDLED if f.category == cat]) for cat in order]
