@@ -46,8 +46,15 @@ def test_the_layers_of_a_template_do_not_run_into_each_other(template):
 
 @ALL
 def test_a_template_opens_with_the_layer_to_change_on_top(template):
-    top = _layers(template)[-1]
-    assert top.t == ("image" if template.wants_picture else "text")
+    placed = _layers(template)
+    kinds = [layer.t for layer in placed]
+    assert placed[-1].t == ("image" if "image" in kinds else "qr" if "qr" in kinds else "text")
+
+
+def test_the_wifi_details_are_only_in_the_qr_code():
+    """Written out as text too, they could be changed there and leave the code pointing at another network."""
+    for layer in _layers(templates.get("wifi")):
+        assert layer.t == "qr" or not ("MyNetwork" in layer.text or "password" in layer.text)
 
 
 @ALL

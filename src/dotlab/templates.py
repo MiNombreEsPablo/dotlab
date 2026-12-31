@@ -78,9 +78,9 @@ TEMPLATES = (
         _text(140, 24, 232, 112, "Spike", "Pacifico"), border=True, border_style="dotted"),
     _template(
         "wifi", "Guest Wi-Fi", HOME,
-        Layer("qr", 16, 32, 160, 160, data="WIFI:T:WPA;S:MyNetwork;P:my-password;;"),
-        _text(188, 140, 180, 60, "MyNetwork\nmy-password", "Share Tech Mono"),
-        _text(188, 22, 180, 104, "Free\nWi-Fi", "Righteous"), border=True, border_style="bevel"),
+        _text(188, 146, 180, 44, "Scan to join", "Rajdhani"), _text(188, 28, 180, 108, "Free\nWi-Fi", "Righteous"),
+        Layer("qr", 16, 32, 160, 160, data="WIFI:T:WPA;S:MyNetwork;P:my-password;;"),  # (the only place with the network's name)
+        border=True, border_style="bevel"),
     _template(
         "fragile", "Fragile", SIGNS,
         _sticker("fragile", 56, 112, 4), _sticker("up", 338, 112, 3),

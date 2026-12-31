@@ -408,8 +408,8 @@ async function main() {
     writeForm({}); // every control back to its default: one empty text layer, no doodle
     $("preset").value = "";
     resetDelete();
+    status("New label."); // (before drawing, which may have an error to say)
     await refresh();
-    status("New label.");
   }
 
   const templates = createTemplatesDialog({ options, engine, colors: previewColors, async use(template) {
@@ -417,8 +417,9 @@ async function main() {
     writeForm({ ...template.label, density: spec().density }); // (the darkness goes with the printer and its paper, not with the design)
     $("preset").value = "";
     resetDelete();
-    await refresh();
+    form.openTab("layers"); // (where the text and the photo are changed)
     status([template.wants_picture ? "Now add your photo: Browse, paste or drop one." : "", replaced ? "Undo (Edit menu) brings your last label back." : ""].filter(Boolean).join(" "));
+    await refresh(); // (last: when a font can't be fetched, its error must stay)
   } });
 
   async function installApp() {

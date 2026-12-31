@@ -71,6 +71,7 @@ export function createTemplatesDialog({ options, engine, colors, use }) {
       if (!canvases.size) build();
       for (const key of drawn.keys()) paint(key); // (the look, and so the colours, may have changed)
       dialog.showModal();
+      $("templates-list").querySelector("button").focus(); // (or the browser focuses the scrolling list itself)
       if (drawing) return;
       drawing = true;
       await drawMissing([...canvases.keys()], drawn, {
