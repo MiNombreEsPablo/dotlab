@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageOps, UnidentifiedImageError
 
-from . import shapes
+from . import frames, shapes
 from .spec import SH, W, LabelSpec
 
 
@@ -181,12 +181,61 @@ def process(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False
     With `pixelate` the tone and dither happen at the low resolution and the dots are then enlarged, so the pattern
     itself turns chunky (the look of 90s handheld cameras) instead of staying one dot wide inside each block.
     """
-    return finish(_fitted(spec, box, cover), spec)
+    img = finish(_fitted(spec, box, cover), spec)
+    over = overlay(spec, img.size)
+    if over is not None:
+        img.paste(over[0], (0, 0), over[1])
+    return img
+
+
+@functools.lru_cache(maxsize=64)
+def _contained(size: tuple[int, int], box: tuple[int, int]) -> tuple[int, int]:
+    """The size `_contain` gives (asked of Pillow itself: its rounding changed between versions)."""
+    return _contain(Image.new("1", size), box).size
+
+
+def _contain(img: Image.Image, box: tuple[int, int]) -> Image.Image:
+    """`ImageOps.contain`, but at least one dot each way: a very long, thin picture would round to none, and fail."""
+    if img.height * box[0] < img.width:
+        return img.resize((box[0], 1))
+    if img.width * box[1] < img.height:
+        return img.resize((1, box[1]))
+    return ImageOps.contain(img, box)
 
 
 def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:
+    """The picture fitted in `box`; in a frame, the size stays the same and the picture fills the frame's window (what is
+    outside the window is only there so its edge is toned and dithered like the rest: `overlay` covers it)."""
+    size = box if cover else _contained(load_gray(spec.image_path).size, box)
+    window = frames.window(getattr(spec, "frame", "none"), size)
+    if window is None:
+        return _plain(spec, box, cover)
+    img = _plain(spec, window[2:], True)
+    sheet = img.resize(size)
+    sheet.paste(img, window[:2])
+    return sheet
+
+
+def overlay(spec, size: tuple[int, int]) -> tuple[Image.Image, Image.Image] | None:
+    """The frame of a fitted picture of `size` dots, to paste over it once it is dots: (black and white, 255 where it
+    covers). Where the picture itself is see-through or cut to a shape, the frame's white card shows. None without one."""
+    name = getattr(spec, "frame", "none")
+    window = frames.window(name, size)
+    if window is None:
+        return None
+    art = frames.draw(name, size)
+    solid = _picture_mask(spec, window[2:], True)
+    if solid is None:
+        return art.ink, art.cover
+    cover = art.cover.copy()
+    x, y, w, h = window
+    cover.paste(ImageChops.lighter(cover.crop((x, y, x + w, y + h)), ImageChops.invert(solid)), (x, y))
+    return art.ink, cover
+
+
+def _plain(spec, box: tuple[int, int], cover: bool) -> Image.Image:
     gray = load_gray(spec.image_path)
-    img = ImageOps.fit(gray, box, centering=crop_centre(spec)) if cover else ImageOps.contain(gray, box)
+    img = ImageOps.fit(gray, box, centering=crop_centre(spec)) if cover else _contain(gray, box)
     if spec.mirror:
         img = ImageOps.mirror(img)
     if spec.flip:
@@ -256,7 +305,15 @@ def _flat_background(gray: Image.Image, tolerance: int) -> Image.Image:
 
 
 def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = False) -> Image.Image | None:
-    """The see-through parts of `process(spec, box, cover)`, laid out exactly like it (255 = draw the dot, 0 = leave
+    """Which dots of `process(spec, box, cover)` are drawn (255) and which leave what is underneath (0); None when all
+    are. A framed picture is as see-through as its frame: a card is solid, whatever is in it."""
+    size = box if cover else _contained(load_gray(spec.image_path).size, box)
+    name = getattr(spec, "frame", "none")
+    return _picture_mask(spec, box, cover) if frames.window(name, size) is None else frames.draw(name, size).solid
+
+
+def _picture_mask(spec, box: tuple[int, int], cover: bool) -> Image.Image | None:
+    """The see-through parts of the picture without its frame, laid out exactly like it (255 = draw the dot, 0 = leave
     what is underneath): the file's own transparency, plus the flat background when `cutout` (0 = off, 1-100 = how
     far from the edge colour still counts as background), plus what is outside its `shape`. None when nothing is
     see-through."""
@@ -265,7 +322,7 @@ def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = 
     if alpha is None and not cut and shapes.mask(shape, (1, 1)) is None:
         return None
     def fit(img, size):
-        return ImageOps.fit(img, size, centering=crop_centre(spec)) if cover else ImageOps.contain(img, size)
+        return ImageOps.fit(img, size, centering=crop_centre(spec)) if cover else _contain(img, size)
     mask = fit(alpha, box) if alpha is not None else Image.new("L", fit(load_gray(spec.image_path), box).size, 255)
     if cut:
         gone = _flat_background(fit(load_gray(spec.image_path), box), round(cut * 1.2))

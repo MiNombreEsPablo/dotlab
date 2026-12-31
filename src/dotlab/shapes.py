@@ -34,14 +34,19 @@ def _heart(w: int, h: int):
                      for a in turns])
 
 
-def _rounded(w: int, h: int):
-    r = 0.16 * min(w, h)  # the corners are round, not oval, whatever the picture's shape
+def _rounded(w: int, h: int, corner: float = 0.16):
+    r = corner * min(w, h)  # the corners are round, not oval, whatever the picture's shape
     points = []
-    for corner, (cx, cy) in enumerate(((w - r, r), (w - r, h - r), (r, h - r), (r, r))):  # clockwise from the top right
+    for quarter, (cx, cy) in enumerate(((w - r, r), (w - r, h - r), (r, h - r), (r, r))):  # clockwise from the top right
         for step in range(13):
-            a = math.pi / 2 * (corner + step / 12)
+            a = math.pi / 2 * (quarter + step / 12)
             points.append(((cx + r * math.sin(a)) / w, (cy - r * math.cos(a)) / h))
     return points
+
+
+def rounded_box(x: float, y: float, w: float, h: float, corner: float) -> list[tuple[float, float]]:
+    """The outline of a box with round corners (`corner`: their radius, as a share of the shorter side), in dots."""
+    return [(x + px * w, y + py * h) for px, py in _rounded(w, h, corner)]
 
 
 def _arch(w: int, h: int):
@@ -74,14 +79,9 @@ _OUTLINES = {  # name -> the outline for a picture of w x h dots, in a 1 x 1 box
 }
 
 
-@functools.lru_cache(maxsize=32)
-def mask(name: str, size: tuple[int, int]) -> Image.Image | None:
-    """255 inside the shape and 0 outside, `size` dots; None for "none" or a name that doesn't exist. The image is
-    shared: never modify it."""
-    if name not in _OUTLINES:
-        return None
+def fill(points, size: tuple[int, int]) -> Image.Image:
+    """255 inside a closed outline (points in dots) and 0 outside: a dot is in when its middle is."""
     w, h = size
-    points = [(x * w, y * h) for x, y in _OUTLINES[name](w, h)]
     crossings: list[list[float]] = [[] for _ in range(h)]  # per row of dots: where the outline crosses its middle
     for (xa, ya), (xb, yb) in zip(points, points[1:] + points[:1]):
         if ya > yb:
@@ -91,7 +91,17 @@ def mask(name: str, size: tuple[int, int]) -> Image.Image | None:
     dots = bytearray(w * h)
     for row, found in enumerate(crossings):
         found.sort()
-        for start, end in zip(found[::2], found[1::2]):  # a dot is in when its middle is
+        for start, end in zip(found[::2], found[1::2]):
             a, b = (min(w, max(0, math.ceil(x - 0.5))) for x in (start, end))
             dots[row * w + a:row * w + b] = b"\xff" * (b - a)
     return Image.frombytes("L", size, bytes(dots))
+
+
+@functools.lru_cache(maxsize=32)
+def mask(name: str, size: tuple[int, int]) -> Image.Image | None:
+    """255 inside the shape and 0 outside, `size` dots; None for "none" or a name that doesn't exist. The image is
+    shared: never modify it."""
+    if name not in _OUTLINES:
+        return None
+    w, h = size
+    return fill([(x * w, y * h) for x, y in _OUTLINES[name](w, h)], size)

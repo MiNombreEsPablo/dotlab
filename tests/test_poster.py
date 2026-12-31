@@ -69,7 +69,7 @@ def test_a_poster_of_only_the_picture(photo, props):
     assert _assembled(made, "row3").tobytes() == to_bitmap(whole).tobytes()
 
 
-@pytest.mark.parametrize("props", [{"tilt": 10}, {"pixelate": 8}, {"cutout": 20}, {"shape": "heart"}])
+@pytest.mark.parametrize("props", [{"tilt": 10}, {"pixelate": 8}, {"cutout": 20}, {"shape": "heart"}, {"frame": "tv"}, {"frame": "vhs", "tilt": 10}])
 def test_every_picture_look_makes_a_poster(photo, props):
     for content in poster.CONTENTS:
         made, _ = poster.stickers(_label(Layer("image", path=photo, **props)), "row2", content)

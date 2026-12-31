@@ -18,6 +18,7 @@ LABELS = {  # how a choice is worded when `value.capitalize()` isn't enough
     "hexgrid": "Hex grid", "matrix": "Matrix rain", "circuit": "Circuit board", "chamfer": "Cyber panel",
     "brackets": "HUD brackets", "ticks": "Ruler ticks", "neon": "Neon glow",
     "floyd": "Diffusion (photos)", "atkinson": "Classic Mac (crisp)",
+    "instant": "Instant photo", "film": "Film strip", "tv": "Old TV", "vhs": "VHS tape",
     "rounded": "Rounded corners", "torn": "Torn paper",
     "static": "TV static", "bayer4": "Pattern, coarse", "bayer8": "Pattern, fine",
     "threshold": "Line art (black & white)",
@@ -140,6 +141,8 @@ LAYER_FIELDS = (
           tip="Which part of the picture fills the box: 0 keeps its top, 100 its bottom"),
     Field("shape", "choice", "Shape", "image", choices=_choices(spec.SHAPES),
           tip="Cuts the picture to a shape; the paper and the layers below show around it"),
+    Field("frame", "choice", "Frame", "image", choices=_choices(spec.FRAMES),
+          tip="Puts the picture in a frame, inside its box; a shape then cuts the picture in the frame"),
     Field("dither", "choice", "Dither", "image", choices=_choices(spec.DITHERS + ("threshold",)), gate="threshold",
           tip="How greys become black and white dots. Diffusion (Floyd–Steinberg) is the smoothest:\n"
               "use it for photos and greys. Classic Mac (Atkinson) is crisper, with the punchy look of\n"
