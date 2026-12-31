@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 const GRID = 1000; // as shapes.GRID
 const SMALLEST = 20; // as shapes.SMALLEST
 const TOLERANCE = 1.5; // how far, in thousandths, the stored line may be from the drawn one
+const MOST = 500; // points stored: well under shapes.MAX_POINTS, where the engine stops reading
 const LONG_SIDE = 900; // of the canvas, whatever size the picture is
 
 // The same line with fewer points: none further than `tolerance` from the one drawn (Ramer-Douglas-Peucker).
@@ -34,16 +35,30 @@ export function simplify(points, tolerance = TOLERANCE) {
   return points.filter((_, i) => keep.has(i));
 }
 
+// The line as it is stored: as true to the drawn one as `most` points allow.
+export function thinned(points, most = MOST) {
+  let tolerance = TOLERANCE;
+  let line = simplify(points, tolerance);
+  while (line.length > most) line = simplify(points, (tolerance *= 1.3));
+  return line;
+}
+
 export const toText = (points) => points.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(" ");
 export const fromText = (text) => (text ? text.split(" ").map((pair) => pair.split(",").map(Number)) : []);
 
-// Does it go round something? (as shapes.points: a tap or a scratch doesn't)
+// Does it go round something? (as shapes.points: a tap or a scratch, however slanted, has no width across its direction)
 export function usable(points) {
   if (points.length < 3) return false;
-  return [0, 1].every((axis) => {
-    const side = points.map((p) => p[axis]);
-    return Math.max(...side) - Math.min(...side) >= SMALLEST;
-  });
+  const [mx, my] = [0, 1].map((axis) => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
+  let [xx, yy, xy] = [0, 0, 0];
+  for (const [x, y] of points) {
+    xx += (x - mx) ** 2;
+    yy += (y - my) ** 2;
+    xy += (x - mx) * (y - my);
+  }
+  const angle = Math.atan2(2 * xy, xx - yy) / 2;
+  const across = points.map(([x, y]) => (y - my) * Math.cos(angle) - (x - mx) * Math.sin(angle));
+  return Math.max(...across) - Math.min(...across) >= SMALLEST;
 }
 
 export function createOutlineDialog({ engine, say }) {
@@ -107,7 +122,7 @@ export function createOutlineDialog({ engine, say }) {
     if (!drawing || event.pointerId !== drawing.pointer) return;
     const { before } = drawing;
     drawing = null;
-    const drawn = simplify(line);
+    const drawn = fromText(toText(thinned(line))); // (just what will be stored, so the window shows the real cut)
     const good = event.type === "pointerup" && usable(drawn);
     line = good ? drawn : before;
     if (!good && event.type === "pointerup") $("outline-status").textContent = "Draw all the way round the part to keep.";
@@ -129,22 +144,31 @@ export function createOutlineDialog({ engine, say }) {
 
   // -> the new line's text, or null when nothing should change
   async function draw(path, text) {
-    try {
-      picture = await createImageBitmap(new Blob([await engine.pictureBytes(path)]), { imageOrientation: "from-image" });
-    } catch (e) {
-      say(`Couldn't show that picture: ${e.message}`, true);
-      return null;
-    }
-    const scale = LONG_SIDE / Math.max(picture.width, picture.height);
-    canvas.width = Math.max(1, Math.round(picture.width * scale));
-    canvas.height = Math.max(1, Math.round(picture.height * scale));
-    line = fromText(text);
-    if (!usable(line)) line = [];
-    $("outline-status").textContent = "";
+    line = [];
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    use.disabled = true;
+    $("outline-status").textContent = "Loading the picture…";
     dialog.returnValue = "";
-    const answer = new Promise((resolve) => { done = resolve; });
-    dialog.showModal();
-    show();
+    let closed = false;
+    const answer = new Promise((resolve) => { done = (result) => { closed = true; resolve(result); }; });
+    dialog.showModal(); // before loading, so nothing behind it can change meanwhile (another layer selected, say)
+    try {
+      const loaded = await createImageBitmap(new Blob([await engine.pictureBytes(path)]), { imageOrientation: "from-image" });
+      if (closed) loaded.close(); // (cancelled while it loaded)
+      else {
+        picture = loaded;
+        const scale = LONG_SIDE / Math.max(picture.width, picture.height);
+        canvas.width = Math.max(1, Math.round(picture.width * scale));
+        canvas.height = Math.max(1, Math.round(picture.height * scale));
+        line = fromText(text);
+        if (!usable(line)) line = [];
+        $("outline-status").textContent = "";
+        show();
+      }
+    } catch (e) {
+      if (!closed) dialog.close("");
+      say(`Couldn't show that picture: ${e.message}`, true);
+    }
     return answer;
   }
 

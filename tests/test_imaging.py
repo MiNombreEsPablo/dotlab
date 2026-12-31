@@ -370,3 +370,14 @@ def test_an_absurd_pixelate_from_a_hand_edited_label_is_held_to_the_sliders_end(
     path = _save(tmp_path, _gradient())
     huge, most = (core.LabelSpec(image_path=path, pixelate=v) for v in (10**9, imaging.MAX_BLOCK))
     assert imaging.process(huge).tobytes() == imaging.process(most).tobytes()
+
+
+def test_a_webp_that_says_it_is_turned_is_stored_upright(tmp_path):
+    """Browsers ignore a WebP's orientation, so the window to draw an outline in would show it sideways."""
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.new("RGB", (30, 20), "white").save(tmp_path / "turned.webp", exif=exif)
+    Image.new("RGB", (30, 20), "white").save(tmp_path / "plain.webp")
+    with Image.open(imaging.adopt(tmp_path / "turned.webp")) as stored:
+        assert stored.size == (20, 30) and stored.getexif().get(0x0112, 1) == 1
+    assert imaging.adopt(tmp_path / "plain.webp").endswith(".webp")

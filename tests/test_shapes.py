@@ -102,7 +102,7 @@ def _cut(path, box=(300, 200), cover=False, **props):
 
 
 @pytest.mark.parametrize("text", ["", "1,1 900,900", "nonsense", "1,2 3 4,5", "-5,0 900,0 900,900", "1.5,2 900,0 900,900",
-                                  "0,0 1000,0 500,3", "5,5 5,5 5,5"])
+                                  "0,0 1000,0 500,3", "0,0 500,500 1000,1000", "0,0 498,502 1000,1000", "100,100 300,310 500,490 800,800", "5,5 5,5 5,5"])
 def test_a_line_that_goes_round_nothing_leaves_the_picture_whole(black, text):
     assert shapes.points(text) == ()
     assert _cut(black, outline=text) is None
@@ -166,3 +166,7 @@ def test_the_line_is_stored_with_the_layer():
     layer = layers.Layer("image", shape="drawn", outline=LEFT_HALF)
     assert layers.parse(layers.encode([layer])) == (layer,)
     assert "outline" not in layers.encode([layers.Layer("image")])
+
+
+def test_a_slanted_sliver_still_counts():
+    assert len(shapes.points("0,0 900,900 860,940")) == 3

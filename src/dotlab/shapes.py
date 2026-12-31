@@ -116,8 +116,17 @@ def mask(name: str, size: tuple[int, int]) -> Image.Image | None:
 
 
 GRID = 1000  # a drawn point is in thousandths of the picture's width and height
-MAX_POINTS = 1000  # of a drawn line; the page sends far fewer
-SMALLEST = 20  # a drawn line must reach at least this far each way: less is a slip of the hand
+MAX_POINTS = 1000  # of a drawn line; the page never sends more than half of it (outline.js)
+SMALLEST = 20  # a drawn line must be at least this wide, measured across its own direction: less is a scratch
+
+
+def _width(line) -> float:
+    """How wide a line of points is across the direction it mostly runs in (a straight scratch, however slanted: 0)."""
+    mx, my = (sum(side) / len(line) for side in zip(*line))
+    xx, yy, xy = (sum(f) for f in zip(*(((x - mx) ** 2, (y - my) ** 2, (x - mx) * (y - my)) for x, y in line)))
+    angle = math.atan2(2 * xy, xx - yy) / 2
+    across = [(y - my) * math.cos(angle) - (x - mx) * math.sin(angle) for x, y in line]
+    return max(across) - min(across)
 
 
 @functools.lru_cache(maxsize=16)
@@ -130,7 +139,7 @@ def points(text: str) -> tuple[tuple[int, int], ...]:
         if not (comma and x.isdecimal() and y.isdecimal() and len(pair) < 12):
             return ()
         found.append((min(GRID, int(x)), min(GRID, int(y))))
-    if len(found) < 3 or any(max(side) - min(side) < SMALLEST for side in zip(*found)):
+    if len(found) < 3 or _width(found) < SMALLEST:
         return ()
     return tuple(found)
 

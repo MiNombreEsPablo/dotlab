@@ -406,10 +406,12 @@ def adopt(source, name: str = "") -> str:
 
 
 def shrunk_suffix(source) -> str | None:
-    """None when the picture is small enough to keep as it is; otherwise the suffix `write_smaller` will give it."""
+    """None when the picture can be kept as it is; otherwise (it is big, or a WebP that says it is turned: browsers show
+    that sideways, so the drawing window would too) the suffix `write_smaller` will give it."""
     try:
         with Image.open(source) as img:
-            return (".png" if _has_alpha(img) else ".jpg") if max(img.size) > MAX_SIDE else None
+            turned = img.format == "WEBP" and img.getexif().get(0x0112, 1) != 1  # (0x0112: orientation)
+            return (".png" if _has_alpha(img) else ".jpg") if turned or max(img.size) > MAX_SIDE else None
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         return None  # (not a picture: whoever draws it says so)
 
