@@ -701,9 +701,10 @@ def render_large(spec: LabelSpec, k: float) -> Image.Image:
 def render_picture(layer: layers.Layer, wide: int, high: int) -> Image.Image:
     """One picture layer alone, its box the whole of a wide x high canvas (a poster of just the picture)."""
     img = Image.new("L", (wide, high), 255)
+    own = (layer.h, layer.w) if layer.rot in (90, 270) else (layer.w, layer.h)
     layer = replace(layer, x=0, y=0, w=wide, h=high)
     paste = _paste_tilted_picture if layer.tilt else _paste_picture_part
-    paste(img, layer, *((high, wide) if layer.rot in (90, 270) else (wide, high)), wide, high, max(1, min(wide / W, high / SH)))
+    paste(img, layer, *((high, wide) if layer.rot in (90, 270) else (wide, high)), wide, high, max(1, min(wide / W, high / SH)), own)
     return img
 
 
@@ -729,10 +730,11 @@ def _zoomed(layer: layers.Layer, W: int = W, SH: int = SH) -> bool:
     return layer.t == "image" and bool(layer.path) and (layer.w > W or layer.h > SH) and layer.pixelate <= 1
 
 
-def _picture_spec(layer: layers.Layer, k: float):
-    """The layer's picture settings; on a label enlarged k times its pixelate blocks are k times as big too."""
+def _picture_spec(layer: layers.Layer, k: float, own: tuple[int, int] | None = None):
+    """The layer's picture settings; on a label enlarged k times its pixelate blocks are k times as big too.
+    `own`: the layer's box on the label itself, before it was enlarged (and unturned)."""
     spec = layer.picture()
-    spec.enlarged = k  # (whether a small picture has a frame is decided at the label's size)
+    spec.on_label = (own, layer.fit == "cover") if own else None  # (whether a small picture has a frame is decided there)
     if k != 1 and spec.pixelate > 1:
         spec.pixelate = spec.max_block = round(min(imaging.MAX_BLOCK, spec.pixelate) * k)
     return spec
@@ -764,11 +766,12 @@ def _paste_tilted(img: Image.Image, value: Image.Image, alpha: Image.Image, at: 
     img.paste(turned, (round(cx - turned.width / 2), round(cy - turned.height / 2)), mask)
 
 
-def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1) -> None:
+def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1,
+                          own: tuple[int, int] | None = None) -> None:
     """A tilted picture: its gray is turned before it is toned and dithered, so the dots are as clean as an upright
     picture's (turning dots afterwards would break the dither pattern up). Only the part that lands on the label is
     dithered, as with a zoomed one."""
-    spec, cover = _picture_spec(layer, k), layer.fit == "cover"
+    spec, cover = _picture_spec(layer, k, own), layer.fit == "cover"
     whole = _fitted_picture(spec, (cw, ch), cover)
     over = imaging.overlay(spec, whole.size)
     gray = _turn(whole, layer.rot)
@@ -788,7 +791,8 @@ def _paste_tilted_picture(img: Image.Image, layer: layers.Layer, cw: int, ch: in
         img.paste(ink.crop(rect), (tx + rect[0], ty + rect[1]), covers.crop(rect))
 
 
-def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1) -> None:
+def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int, W: int = W, SH: int = SH, k: float = 1,
+                        own: tuple[int, int] | None = None) -> None:
     """A picture layer bigger than the label: only the part of it that lands on the label is toned and dithered (a picture
     zoomed to 3x the label is 9x the dots, and the Atkinson dither is a Python loop). The dots are the ones the whole
     picture would give (tested): it is placed exactly as `_compose_layers` places a picture, the part is worked out in
@@ -796,7 +800,7 @@ def _paste_picture_part(img: Image.Image, layer: layers.Layer, cw: int, ch: int,
     its error spreads from the picture's own corner, so the part starts it afresh at the label's edge (the same in the
     preview and the print, and not visible as a seam: the edge is the label's)."""
     x, y, w, h = layer.x, layer.y, layer.w, layer.h
-    spec, cover = _picture_spec(layer, k), layer.fit == "cover"
+    spec, cover = _picture_spec(layer, k, own), layer.fit == "cover"
     whole = _fitted_picture(spec, (cw, ch), cover)
     fw, fh = whole.size
     tw, th = (fh, fw) if layer.rot in (90, 270) else (fw, fh)  # its size once turned
@@ -882,15 +886,16 @@ def _compose_layers(spec: LabelSpec, k: float = 1) -> Image.Image:
         x, y, w, h = layer.x, layer.y, layer.w, layer.h
         cw, ch = (h, w) if layer.rot in (90, 270) else (w, h)  # the layer's own size, before it is turned
         if layer.t == "image" and layer.path and layer.tilt:  # turned before it is dithered
-            _paste_tilted_picture(img, layer, cw, ch, wide, high, k)
+            _paste_tilted_picture(img, layer, cw, ch, wide, high, k, (lw, lh))
             backdrop = backdrop or layer.fit == "cover"
         elif _zoomed(layer, wide, high):  # bigger than the label: only what shows is made
-            _paste_picture_part(img, layer, cw, ch, wide, high, k)
+            _paste_picture_part(img, layer, cw, ch, wide, high, k, (lw, lh))
             backdrop = backdrop or layer.fit == "cover"
         elif layer.t == "image" and layer.path:
             cover = layer.fit == "cover"
-            src = _turn(_picture(_picture_spec(layer, k), (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
-            solid = _picture_mask(_picture_spec(layer, k), (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
+            picture = _picture_spec(layer, k, (lw, lh))
+            src = _turn(_picture(picture, (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
+            solid = _picture_mask(picture, (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
             at = (x + (w - src.width) // 2, y + (h - src.height) // 2)
             img.paste(src, at, None if solid is None else _turn(solid, layer.rot))
             backdrop = backdrop or cover

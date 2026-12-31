@@ -203,9 +203,11 @@ def _contain(img: Image.Image, box: tuple[int, int]) -> Image.Image:
     return ImageOps.contain(img, box)
 
 
-def _frame(spec, size: tuple[int, int]) -> tuple[str, tuple[int, int], float]:
-    """What `frames` needs to know (a label from before layers has no frame; only a poster is enlarged)."""
-    return getattr(spec, "frame", "none"), size, getattr(spec, "enlarged", 1)
+def _frame(spec, size: tuple[int, int]) -> tuple[str, tuple[int, int], tuple[int, int]]:
+    """What `frames` needs to know (a label from before layers has no frame). On a poster, `on_label` is the box the
+    picture has on the label and whether it fills it: its size there is worked out as the label does, not scaled back."""
+    box, cover = getattr(spec, "on_label", None) or (size, True)
+    return getattr(spec, "frame", "none"), size, box if cover else _contained(load_gray(spec.image_path).size, box)
 
 
 def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:

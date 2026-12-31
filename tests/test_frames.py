@@ -1,7 +1,7 @@
 import pytest
 from PIL import Image, ImageChops
 
-from dotlab import core, form, frames, layers, render, shapes, spec
+from dotlab import core, form, frames, layers, poster, render, shapes, spec
 
 NAMES = [name for name in spec.FRAMES if name != "none"]
 
@@ -87,26 +87,46 @@ def test_a_zoomed_picture_has_its_frame_too(picture, name, rot):
     assert out.tobytes() == label.tobytes()
 
 
-@pytest.mark.parametrize("name", NAMES)
-@pytest.mark.parametrize("side", [38, 39, 40, 41, 55, 66, 67, 80])
-def test_a_poster_has_a_frame_exactly_when_the_label_does(picture, name, side):
-    def differs(props, k):
-        """Does the picture with `props` print differently than the same one with what it is compared to?"""
-        box = dict(x=20, y=20, w=side, h=side)
-        labels = [core.LabelSpec(layers=layers.encode([layers.Layer("image", path=path, **box, **p)])) for p in props]
-        a, b = (render.render(l) if k == 1 else render.render_large(l, k) for l in labels)
-        return a.tobytes() != b.tobytes()
-    path = picture(size=(200, 200))
-    for k in (640 / spec.W, 2, 2.9):
-        assert differs([{"frame": name}, {}], k) == differs([{"frame": name}, {}], 1) == (side >= 40), k
+FACTORS = sorted({min(w / spec.W, h / spec.SH) for layout in poster.LAYOUTS.values() for marks in (True, False)
+                  for w, h in [layout.size(marks)]})  # how many times a poster enlarges the label
+SHAPES_AND_BOXES = [((800, 600), (53, 40)), ((600, 800), (40, 53)), ((400, 200), (79, 40)), ((1600, 900), (70, 40)), ((1600, 900), (71, 40)),
+                    ((600, 800), (67, 89)), ((200, 200), (39, 39)), ((200, 200), (40, 40)), ((200, 200), (66, 66)), ((200, 200), (67, 67)),
+                    ((300, 200), (100, 39)), ((300, 200), (100, 40))]
 
 
-@pytest.mark.parametrize("side", [40, 60, 66, 67, 70, 90, 142, 150, 200])
-def test_the_vhs_counter_is_on_a_poster_exactly_when_it_is_on_the_label(side):
+@pytest.mark.parametrize("fit", ["contain", "cover"])
+@pytest.mark.parametrize("look", [{}, {"rot": 90}, {"tilt": 10}])
+@pytest.mark.parametrize("size,box", SHAPES_AND_BOXES)
+def test_a_poster_has_a_frame_exactly_when_the_label_does(picture, size, box, look, fit):
+    w, h = box[::-1] if look.get("rot") else box
+    path = picture(size=size)
+
+    def framed(name, k):
+        plain, with_it = (core.LabelSpec(layers=layers.encode([layers.Layer("image", 60, 60, w, h, path=path, fit=fit, frame=f, **look)]))
+                          for f in ("none", name))
+        draw = render.render if k == 1 else lambda label: render.render_large(label, k)
+        return draw(plain).tobytes() != draw(with_it).tobytes()
+    for name in ("film", "vhs"):
+        on_label = framed(name, 1)
+        assert [k for k in FACTORS if framed(name, k) != on_label] == []
+
+
+@pytest.mark.parametrize("w", range(56, 160, 3))
+@pytest.mark.parametrize("h", [44, 67, 89, 142, 150])
+def test_the_vhs_counter_is_on_a_poster_exactly_when_it_is_on_the_label(w, h):
     def counter(k):  # is there anything at the bottom right?
-        size = round(side * k)
-        return frames.draw("vhs", (size, size), k).cover.crop((size // 2, round(size * 0.82), size, size)).getbbox() is not None
-    assert [counter(k) for k in (640 / spec.W, 2, 2.9)] == [counter(1)] * 3
+        wide, high = round(w * k), round(h * k)
+        return frames.draw("vhs", (wide, high), (w, h)).cover.crop((wide // 2, round(high * 0.8), wide, high)).getbbox() is not None
+    assert [k for k in FACTORS if counter(k) != counter(1)] == []
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_poster_of_only_the_picture_keeps_the_label_s_frame(picture, name):
+    path = picture(size=(1200, 100))  # zoomed on the label, where it is 96 dots high; on the smallest poster it is 32
+    for layout in poster.LAYOUTS:
+        made = [poster.stickers(core.LabelSpec(layers=layers.encode([layers.Layer("image", -384, -224, 1152, 672, path=path, frame=f)])),
+                                layout, "picture")[1] for f in ("none", name)]
+        assert [p.tobytes() for p in made[0]] != [p.tobytes() for p in made[1]], layout
 
 
 def test_the_crop_controls_show_when_a_frame_cuts_the_picture():
