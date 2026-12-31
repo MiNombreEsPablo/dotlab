@@ -150,6 +150,9 @@ export function startValueOf(field, defaults) {
   return defaults[field.name];
 }
 
+// Is a field with a show_when shown? (when one of the choices it names has one of the values it lists)
+export const shows = (field, controls) => field.show_when.some(([name, values]) => values.includes(controls.get(name).get()));
+
 // Rows: consecutive fields with the same row title share one line under it.
 export function layoutFields(fields, controls) {
   const nodes = new Map(); // field name -> the row element it is in
@@ -199,7 +202,7 @@ export function buildForm(schema, defaults, onChange, widgets = {}, onTab = () =
         const [watched, values] = f.enable_when.length ? f.enable_when : [null, []];
         const enabled = active && (!watched || values.includes(controls.get(watched).get()));
         controls.get(f.name).disable(!enabled);
-        if (f.show_when.length) rowOf.get(f.name).hidden = !f.show_when[1].includes(controls.get(f.show_when[0]).get());
+        if (f.show_when.length) rowOf.get(f.name).hidden = !shows(f, controls);
       }
       resetOf.get(tab.id) && (resetOf.get(tab.id).disabled = !active);
     }

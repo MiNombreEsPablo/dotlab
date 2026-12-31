@@ -9,7 +9,7 @@
 //       usable area follow it) }
 // The control's value is the label's `layers` text: JSON, bottom to top, only what differs from the defaults (see layers.py).
 
-import { makeControl, valueOf, startValueOf, layoutFields } from "./form.js";
+import { makeControl, valueOf, startValueOf, layoutFields, shows } from "./form.js";
 import { friendlyName, CAN_CAPTURE } from "./image.js";
 import { snapMove } from "./snap.js";
 
@@ -342,7 +342,7 @@ export function createLayersWidget(options, hooks) {
     if (!inspectorControls) return;
     const { group, controls, nodes } = inspectorControls;
     for (const f of group) {
-      if (f.show_when.length) nodes.get(f.name).hidden = !f.show_when[1].includes(controls.get(f.show_when[0]).get());
+      if (f.show_when.length) nodes.get(f.name).hidden = !shows(f, controls);
       if (f.enable_when.length) controls.get(f.name).disable(!f.enable_when[1].includes(controls.get(f.enable_when[0]).get()));
     }
   }

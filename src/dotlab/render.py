@@ -732,6 +732,7 @@ def _zoomed(layer: layers.Layer, W: int = W, SH: int = SH) -> bool:
 def _picture_spec(layer: layers.Layer, k: float):
     """The layer's picture settings; on a label enlarged k times its pixelate blocks are k times as big too."""
     spec = layer.picture()
+    spec.enlarged = k  # (whether a small picture has a frame is decided at the label's size)
     if k != 1 and spec.pixelate > 1:
         spec.pixelate = spec.max_block = round(min(imaging.MAX_BLOCK, spec.pixelate) * k)
     return spec
@@ -889,7 +890,7 @@ def _compose_layers(spec: LabelSpec, k: float = 1) -> Image.Image:
         elif layer.t == "image" and layer.path:
             cover = layer.fit == "cover"
             src = _turn(_picture(_picture_spec(layer, k), (cw, ch), cover=cover), layer.rot)  # (mirror and flip happen inside, before dithering)
-            solid = _picture_mask(layer.picture(), (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
+            solid = _picture_mask(_picture_spec(layer, k), (cw, ch), cover=cover)  # a PNG's see-through parts keep what is below
             at = (x + (w - src.width) // 2, y + (h - src.height) // 2)
             img.paste(src, at, None if solid is None else _turn(solid, layer.rot))
             backdrop = backdrop or cover

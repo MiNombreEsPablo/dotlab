@@ -88,6 +88,34 @@ def test_a_zoomed_picture_has_its_frame_too(picture, name, rot):
 
 
 @pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("side", [38, 39, 40, 41, 55, 66, 67, 80])
+def test_a_poster_has_a_frame_exactly_when_the_label_does(picture, name, side):
+    def differs(props, k):
+        """Does the picture with `props` print differently than the same one with what it is compared to?"""
+        box = dict(x=20, y=20, w=side, h=side)
+        labels = [core.LabelSpec(layers=layers.encode([layers.Layer("image", path=path, **box, **p)])) for p in props]
+        a, b = (render.render(l) if k == 1 else render.render_large(l, k) for l in labels)
+        return a.tobytes() != b.tobytes()
+    path = picture(size=(200, 200))
+    for k in (640 / spec.W, 2, 2.9):
+        assert differs([{"frame": name}, {}], k) == differs([{"frame": name}, {}], 1) == (side >= 40), k
+
+
+@pytest.mark.parametrize("side", [40, 60, 66, 67, 70, 90, 142, 150, 200])
+def test_the_vhs_counter_is_on_a_poster_exactly_when_it_is_on_the_label(side):
+    def counter(k):  # is there anything at the bottom right?
+        size = round(side * k)
+        return frames.draw("vhs", (size, size), k).cover.crop((size // 2, round(size * 0.82), size, size)).getbbox() is not None
+    assert [counter(k) for k in (640 / spec.W, 2, 2.9)] == [counter(1)] * 3
+
+
+def test_the_crop_controls_show_when_a_frame_cuts_the_picture():
+    shown = {f.name: dict(f.show_when) for f in form.LAYER_FIELDS}
+    for name in ("crop_x", "crop_y"):
+        assert shown[name] == {"fit": ("cover",), "frame": ("instant", "film", "tv")}
+
+
+@pytest.mark.parametrize("name", NAMES)
 def test_a_tilted_frame_has_about_the_same_ink(picture, name):
     a, b = (_drawn(picture(), frame=name, tilt=t, x=100, y=60, w=150, h=100).histogram()[0] for t in (0, 15))
     assert abs(a - b) < 0.06 * a

@@ -32,11 +32,14 @@ _WINDOWS = {
     "vhs": (0, 0, 0, 0),
 }
 
+CROPPING = tuple(name for name, shares in _WINDOWS.items() if any(shares))  # the picture is cut to their window
 
-def window(name: str, size: tuple[int, int]) -> tuple[int, int, int, int] | None:
-    """Where the picture goes in a frame of `size` dots: (x, y, width, height). None for no frame."""
+
+def window(name: str, size: tuple[int, int], k: float = 1) -> tuple[int, int, int, int] | None:
+    """Where the picture goes in a frame of `size` dots: (x, y, width, height). None for no frame.
+    `k`: how many times the label is enlarged (a poster): a picture without a frame on the label has none there either."""
     side = min(size)
-    if name not in _WINDOWS or side < SMALLEST:
+    if name not in _WINDOWS or round(side / k) < SMALLEST:
         return None
     left, top, right, bottom = (round(share * side) for share in _WINDOWS[name])
     return left, top, size[0] - left - right, size[1] - top - bottom
@@ -48,8 +51,9 @@ def window(name: str, size: tuple[int, int]) -> tuple[int, int, int, int] | None
 class _Sheet:
     """The frame being drawn: `box` and `shape` put black (0) or white (255) on it, over the picture."""
 
-    def __init__(self, size: tuple[int, int]):
+    def __init__(self, size: tuple[int, int], k: float):
         self.size = size
+        self.k = k  # how many times the label is enlarged
         self.unit = min(size)
         self.ink, self.cover = Image.new("L", size, 255), Image.new("L", size, 0)
 
@@ -160,7 +164,8 @@ def _draw_vhs(s: _Sheet, at) -> None:
     scale, margin = max(1, round(u / 95)), round(0.05 * u)
     _write(s, "PLAY >", margin, margin, scale)
     counter = "SP 0:12:07"
-    if (6 * len(counter) + 1) * scale + 2 * margin <= w:
+    small = min(round(w / s.k), round(h / s.k))  # (on a poster: is it there on the label?)
+    if (6 * len(counter) + 1) * max(1, round(small / 95)) + 2 * round(0.05 * small) <= round(w / s.k):
         _write(s, counter, w - margin, h - margin - 9 * scale, scale, right=True)
 
 
@@ -168,9 +173,9 @@ _DRAWN = {"instant": _draw_instant, "film": _draw_film, "tv": _draw_tv, "vhs": _
 
 
 @functools.lru_cache(maxsize=16)
-def draw(name: str, size: tuple[int, int]) -> Art:
+def draw(name: str, size: tuple[int, int], k: float = 1) -> Art:
     """The frame `name` at `size` dots (only for a size `window` accepts). The images are shared: never modify them."""
-    sheet, at = _Sheet(size), window(name, size)
+    sheet, at = _Sheet(size, k), window(name, size, k)
     _DRAWN[name](sheet, at)
     solid = None
     if name == "tv":  # what is round the cabinet and its aerial is see-through

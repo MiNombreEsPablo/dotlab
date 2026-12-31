@@ -203,11 +203,16 @@ def _contain(img: Image.Image, box: tuple[int, int]) -> Image.Image:
     return ImageOps.contain(img, box)
 
 
+def _frame(spec, size: tuple[int, int]) -> tuple[str, tuple[int, int], float]:
+    """What `frames` needs to know (a label from before layers has no frame; only a poster is enlarged)."""
+    return getattr(spec, "frame", "none"), size, getattr(spec, "enlarged", 1)
+
+
 def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:
     """The picture fitted in `box`; in a frame, the size stays the same and the picture fills the frame's window (what is
     outside the window is only there so its edge is toned and dithered like the rest: `overlay` covers it)."""
     size = box if cover else _contained(load_gray(spec.image_path).size, box)
-    window = frames.window(getattr(spec, "frame", "none"), size)
+    window = frames.window(*_frame(spec, size))
     if window is None:
         return _plain(spec, box, cover)
     img = _plain(spec, window[2:], True)
@@ -219,11 +224,10 @@ def _fitted(spec, box: tuple[int, int], cover: bool) -> Image.Image:
 def overlay(spec, size: tuple[int, int]) -> tuple[Image.Image, Image.Image] | None:
     """The frame of a fitted picture of `size` dots, to paste over it once it is dots: (black and white, 255 where it
     covers). Where the picture itself is see-through or cut to a shape, the frame's white card shows. None without one."""
-    name = getattr(spec, "frame", "none")
-    window = frames.window(name, size)
+    window = frames.window(*_frame(spec, size))
     if window is None:
         return None
-    art = frames.draw(name, size)
+    art = frames.draw(*_frame(spec, size))
     solid = _picture_mask(spec, window[2:], True)
     if solid is None:
         return art.ink, art.cover
@@ -308,8 +312,8 @@ def process_mask(spec: LabelSpec, box: tuple[int, int] = (W, SH), cover: bool = 
     """Which dots of `process(spec, box, cover)` are drawn (255) and which leave what is underneath (0); None when all
     are. A framed picture is as see-through as its frame: a card is solid, whatever is in it."""
     size = box if cover else _contained(load_gray(spec.image_path).size, box)
-    name = getattr(spec, "frame", "none")
-    return _picture_mask(spec, box, cover) if frames.window(name, size) is None else frames.draw(name, size).solid
+    frame = _frame(spec, size)
+    return _picture_mask(spec, box, cover) if frames.window(*frame) is None else frames.draw(*frame).solid
 
 
 def _picture_mask(spec, box: tuple[int, int], cover: bool) -> Image.Image | None:
