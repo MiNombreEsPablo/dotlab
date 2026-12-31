@@ -51,6 +51,11 @@ test("an old error goes when the label draws; one that came during the drawing s
   assert.equal(shown, "came meanwhile");
   await refresh(); // the next change takes it away
   assert.equal(shown, "");
+  const second = refresh();
+  shown = "came meanwhile";
+  refresh(); // also when that change comes before the drawing is over
+  await second;
+  assert.equal(shown, "");
 });
 
 function history(options = {}) {

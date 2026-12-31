@@ -20,12 +20,14 @@ import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
+let errors = 0; // how many errors have been said
 const status = (text, isError = false) => {
+  if (isError) errors += 1;
   $("status").textContent = text;
   $("status").classList.toggle("error", isError);
 };
 
-const shownError = () => ($("status").classList.contains("error") ? $("status").textContent : "");
+const shownError = () => ($("status").classList.contains("error") ? errors : 0); // which one is on the page (the same words may be said twice)
 
 async function connectSeams() {
   const [engineModule, printerModule, storeModule, filesModule, presetsModule, picturesModule] = await Promise.all([
@@ -113,7 +115,7 @@ async function main() {
       status("");
       await refresh();
       const seconds = (performance.now() - started) / 1000;
-      if (seconds > 1.5 && !shownError()) status(`${shown} (${(file.size / 1e6).toFixed(1)} MB) took ${seconds.toFixed(1)} s to load.`);
+      if (seconds > 1.5) status(`${shown} (${(file.size / 1e6).toFixed(1)} MB) took ${seconds.toFixed(1)} s to load.`);
     } catch (e) {
       status(`Couldn't use that picture: ${e.message}`, true);
     }

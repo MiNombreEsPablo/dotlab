@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { createLayersWidget } from "../layers.js";
 
@@ -35,6 +35,7 @@ function widget() {
   control.set(JSON.stringify([{ t: "image", x: 0, y: 0, w: 300, h: 200, path: "one.png", shape: "drawn" }]));
   return { ui, control, outlines, told: () => told, layers: () => JSON.parse(control.get()).map((l) => [l.path, l.outline || ""]) };
 }
+after(() => { delete globalThis.document; });
 const LINE = "100,100 900,100 900,900";
 
 test("an outline drawn while another picture arrives goes to the layer it was drawn for", () => {
