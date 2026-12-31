@@ -314,6 +314,7 @@ fieldset.output legend {
     position: absolute;
     inset: 0 0 calc(-1 * var(--line) - var(--lift));
   }
+  .gel:active:not(:disabled)::after, #print:active:not(:disabled)::after { top: calc(-1 * var(--line) - var(--lift)); } /* pressed, it drops: its upper edge too */
 }
 
 /* sliders: an inset track filled up to the handle, a gel handle */
