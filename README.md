@@ -54,7 +54,7 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
   synthwave sun, vaporwave checkerboard floor, matrix rain, halftone, bricks, waves, zigzag, diamonds, rings, crosshatch, TV static. **Borders:** solid, double, dotted, checker, Win95 bevel, marquee lights,
   cyber panel, HUD brackets, ruler ticks. **Bars:** under-construction hazard stripes.
 - **Layers:** text, pictures, QR codes and stickers are all layers, as many as you like (up to 48). Click one on the label to
-  select it, drag to move, drag the corner (or pinch) to resize, arrow keys nudge and Delete removes it; drag a layer's grip in the list to restack it; the same inspector edits any
+  select it, drag to move (it snaps to the middle, the edges and the other layers; hold Ctrl to place it freely), drag the corner (or pinch) to resize, arrow keys nudge and Delete removes it; drag a layer's grip in the list to restack it; the same inspector edits any
   of them (position, size, rotate in quarter turns or tilt to any angle (twist two fingers on the label), mirror, flip upside down, order, show/hide, duplicate) plus what is specific to its kind. The **Paper** entry at the
   bottom of the list holds the background, border and bars. Copies, darkness and saved **presets** are next to the Print
   button.

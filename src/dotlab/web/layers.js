@@ -11,6 +11,7 @@
 
 import { makeControl, valueOf, startValueOf, layoutFields } from "./form.js";
 import { friendlyName, CAN_CAPTURE } from "./image.js";
+import { snapMove } from "./snap.js";
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -447,6 +448,8 @@ export function createLayersWidget(options, hooks) {
   const handle = el("div", { className: "sel-handle", title: "Drag to resize (Shift keeps the shape)" });
   frame.append(handle);
   const overlay = el("div", { className: "layers-overlay", tabIndex: 0, hidden: true }, frame);
+  const guides = el("div", { className: "snap-guides" }); // the lines a dragged layer has landed on
+  overlay.append(guides);
   overlay.setAttribute("aria-label", "Layers on the label: click one to select it, drag to move, arrow keys nudge, Delete removes");
 
   // a whole picture (not cropped) keeps its shape when resized: stretching its box would only add empty space round it
@@ -494,6 +497,32 @@ export function createLayersWidget(options, hooks) {
     const [w, h] = sizeOf(item);
     item.x = clamp(x, KEEP - w, W - KEEP);
     item.y = clamp(y, KEEP - h, SH - KEEP);
+  }
+
+  // Dragging lands on the label's middle, edges and margin, on other layers' edges and middles, and halfway between two
+  // things (snap.js). Ctrl holds it off. Only a direction the pointer has really moved in snaps, so a click moves nothing.
+  const SNAP_PIXELS = 6; // on the screen, whatever size the label is drawn at
+  function snapped(item, dx, dy) {
+    const reach = clamp((SNAP_PIXELS * W) / overlay.getBoundingClientRect().width, 2, 8);
+    const box = (l) => { const [w, h] = sizeOf(l); return { x: l.x, y: l.y, w, h, tilt: l.tilt || 0 }; };
+    const others = items.filter((l) => l !== item && !l.hidden && !showsNothing(l)).map(box);
+    const found = snapMove(box(item), others, { w: W, h: SH }, area(), reach, { x: Math.abs(dx) > 1, y: Math.abs(dy) > 1 });
+    placeOnLabel(item, found.x, found.y);
+    showGuides(found.guides);
+  }
+  function showGuides(found) {
+    guides.replaceChildren(...found.map((g) => {
+      const line = el("div", { className: `snap-guide ${g.axis}${g.from === undefined ? "" : " gap"}` });
+      const [along, across, length, start, side] = g.axis === "x" ? [W, SH, "width", "left", "top"] : [SH, W, "height", "top", "left"];
+      if (g.from === undefined) { // a line right across the label
+        line.style[start] = `${(g.at / along) * 100}%`;
+      } else {
+        line.style[start] = `${(g.from / along) * 100}%`;
+        line.style[length] = `${((g.to - g.from) / along) * 100}%`;
+        line.style[side] = `${(clamp(g.across, 0, across) / across) * 100}%`;
+      }
+      return line;
+    }));
   }
 
   // Zoom: two fingers pinch the selected layer (and move it with them), or Ctrl+scroll (a trackpad pinch sends that) does
@@ -562,6 +591,7 @@ export function createLayersWidget(options, hooks) {
     if (fingers.size === 2 && items[selected]) { // a second finger: the drag becomes a pinch
       const [distance, middle, angle] = spread();
       drag = null;
+      showGuides([]);
       pinch = { distance: Math.max(1, distance), middle, angle, item: items[selected], start: { ...items[selected] } };
       return;
     }
@@ -600,6 +630,8 @@ export function createLayersWidget(options, hooks) {
     const [dx, dy] = turnAbout([x - drag.x, y - drag.y], [0, 0], -tilt).map(Math.round);
     if (drag.mode === "move") {
       placeOnLabel(item, start.x + dx, start.y + dy);
+      if (event.ctrlKey || event.metaKey) showGuides([]);
+      else snapped(item, dx, dy);
     } else if (item.t === "sticker") {
       const side = stickerSide(start) + Math.max(dx, dy);
       item.scale = clamp(Math.round(side / (stickerSide(start) / start.scale)), 1, options.layers.max_scale);
@@ -630,6 +662,7 @@ export function createLayersWidget(options, hooks) {
     if (pinch && fingers.size < 2) pinch = null; // (the finger left behind doesn't start a drag: the layer would jump)
     if (drag && drag.mode === "deselect" && event.type === "pointerup") select(PAPER);
     drag = null;
+    showGuides([]);
   };
   overlay.addEventListener("pointerup", release);
   overlay.addEventListener("pointercancel", release);
