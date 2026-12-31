@@ -36,6 +36,11 @@ test("a layer that isn't beside it doesn't make a gap", () => {
   assert.deepEqual(snap(box(133, 40), [box(20, 150, 60, 50), box(230, 150, 60, 50)], 5, { x: true, y: false }).guides, []);
 });
 
+test("no equal gaps while it lies over a layer in between", () => {
+  const others = [box(20, 30, 60, 50), box(100, 30, 50, 50), box(230, 30, 60, 50)];
+  assert.ok(snap(box(135, 40), others, 5, { x: true, y: false }).guides.every((g) => g.from === undefined));
+});
+
 test("a tilted layer snaps by what it covers", () => {
   const e = extent(box(100, 100, 40, 40, 45));
   assert.ok(Math.abs(e.x1 - e.x0 - 40 * Math.SQRT2) < 1e-9);

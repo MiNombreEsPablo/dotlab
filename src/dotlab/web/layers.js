@@ -500,15 +500,20 @@ export function createLayersWidget(options, hooks) {
   }
 
   // Dragging lands on the label's middle, edges and margin, on other layers' edges and middles, and halfway between two
-  // things (snap.js). Ctrl holds it off. Only a direction the pointer has really moved in snaps, so a click moves nothing.
-  const SNAP_PIXELS = 6; // on the screen, whatever size the label is drawn at
+  // things (snap.js). Ctrl holds it off. Only a direction the pointer has really moved in snaps, so a
+  // tap that trembles doesn't make the layer jump. (Both in pixels on the screen, whatever size the label is drawn at;
+  // the reach is short because a finger has no Ctrl.)
+  const SNAP_PIXELS = 4;
+  const MOVED_PIXELS = 4;
   function snapped(item, dx, dy) {
-    const reach = clamp((SNAP_PIXELS * W) / overlay.getBoundingClientRect().width, 2, 8);
+    const dots = W / overlay.getBoundingClientRect().width; // in one pixel
+    const reach = clamp(SNAP_PIXELS * dots, 2, 8);
+    const moved = (by) => Math.abs(by) > Math.max(1, MOVED_PIXELS * dots);
     const box = (l) => { const [w, h] = sizeOf(l); return { x: l.x, y: l.y, w, h, tilt: l.tilt || 0 }; };
     const others = items.filter((l) => l !== item && !l.hidden && !showsNothing(l)).map(box);
-    const found = snapMove(box(item), others, { w: W, h: SH }, area(), reach, { x: Math.abs(dx) > 1, y: Math.abs(dy) > 1 });
+    const found = snapMove(box(item), others, { w: W, h: SH }, area(), reach, { x: moved(dx), y: moved(dy) });
     placeOnLabel(item, found.x, found.y);
-    showGuides(found.guides);
+    showGuides(found.guides.filter((g) => item[g.axis] === found[g.axis])); // (not where the label's edge held it back)
   }
   function showGuides(found) {
     guides.replaceChildren(...found.map((g) => {
