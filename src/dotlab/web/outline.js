@@ -130,25 +130,29 @@ export function createOutlineDialog({ engine, say }) {
   };
   canvas.addEventListener("pointerup", lift);
   canvas.addEventListener("pointercancel", lift);
-  use.addEventListener("click", () => dialog.close("use"));
-  $("outline-cancel").addEventListener("click", () => dialog.close(""));
-  dialog.addEventListener("cancel", () => { dialog.returnValue = ""; }); // (Escape)
-  dialog.addEventListener("close", () => {
-    const text = dialog.returnValue === "use" ? toText(line) : null;
+  // An opening ends here, at once. The browser's own "close" event comes a little later, when the window may already be
+  // open again: it only counts when the window is closed (Escape), or it would end the new opening.
+  function finish(text) {
+    if (!done) return;
+    const tell = done;
+    done = null;
     drawing = null;
     if (picture) picture.close();
     picture = null;
-    if (done) done(text);
-    done = null;
-  });
+    if (dialog.open) dialog.close();
+    tell(text);
+  }
+  use.addEventListener("click", () => finish(toText(line)));
+  $("outline-cancel").addEventListener("click", () => finish(null));
+  dialog.addEventListener("close", () => { if (!dialog.open) finish(null); });
 
   // -> the new line's text, or null when nothing should change
   function draw(path, text) {
+    finish(null); // (closed with Escape a moment ago, and its "close" event is still to come)
     line = [];
     context.clearRect(0, 0, canvas.width, canvas.height);
     use.disabled = true;
     $("outline-status").textContent = "Loading the picture…";
-    dialog.returnValue = "";
     let closed = false;
     const answer = new Promise((resolve) => { done = (result) => { closed = true; resolve(result); }; });
     dialog.showModal(); // before loading, so nothing behind it can change meanwhile (another layer selected, say)
@@ -171,7 +175,7 @@ export function createOutlineDialog({ engine, say }) {
       }
     } catch (e) {
       if (closed()) return;
-      dialog.close("");
+      finish(null);
       say(`Couldn't show that picture: ${e.message}`, true);
     }
   }

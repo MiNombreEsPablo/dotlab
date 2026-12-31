@@ -42,45 +42,73 @@ test("a tap or a scratch goes round nothing", () => {
   assert.ok(usable([[0, 0], [900, 900], [860, 940]])); // (thin, but it has an inside)
 });
 
-test("cancelling while the picture loads frees the button at once, and the late picture is dropped", async () => {
+// The window with a page around it just real enough: what it stored, what it said, the pictures it freed, the loads it asked for
+async function withWindow(run) {
   class Fake extends EventTarget { // just enough of an element
     open = false;
-    returnValue = "";
     textContent = "";
     showModal() { this.open = true; }
-    close(value) { this.open = false; this.returnValue = value; this.dispatchEvent(new Event("close")); }
+    close() { this.open = false; setTimeout(() => this.dispatchEvent(new Event("close")), 10); } // (late, as in a browser)
     click() { this.dispatchEvent(new Event("click")); }
     setAttribute() {}
     getContext() { return new Proxy({}, { get: () => () => {}, set: () => true }); }
   }
   const nodes = new Map();
   const node = (id) => nodes.get(id) || nodes.set(id, new Fake()).get(id);
-  const saved = [globalThis.document, globalThis.createImageBitmap];
+  const saved = [globalThis.document, globalThis.createImageBitmap, globalThis.Path2D];
+  globalThis.Path2D = class { lineTo() {} closePath() {} };
   globalThis.document = { getElementById: node, createElement: () => new Fake() };
   const closed = [];
   globalThis.createImageBitmap = async (blob) => ({ width: 30, height: 20, close: async () => closed.push(await blob.text()) });
   try {
-    const loads = [];
-    const said = [];
+    const [loads, said, stored] = [[], [], []];
     const engine = { pictureBytes: () => new Promise((resolve, reject) => loads.push({ resolve, reject })) };
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
-    const { root: button } = createOutlineDialog({ engine, say: (text) => said.push(text) }).make({ name: "outline", tip: "" }, () => {}, () => "a.png");
-    for (let i = 0; i < 2; i++) { // cancelled twice, before anything has loaded
-      button.click();
-      assert.ok(node("outline").open, `opening ${i + 1}`);
-      node("outline-cancel").click();
-      await settle();
-    }
-    button.click();
-    assert.ok(node("outline").open);
-    loads[0].resolve("first");
-    loads[1].reject(new Error("too late to matter"));
-    await settle();
-    assert.deepEqual([closed, said, node("outline-status").textContent], [["first"], [], "Loading the picture…"]);
-    loads[2].resolve("third");
-    await settle();
-    assert.deepEqual([node("outline").open, node("outline-status").textContent, closed], [true, "", ["first"]]);
+    const control = createOutlineDialog({ engine, say: (text) => said.push(text) }).make({ name: "outline", tip: "" }, () => stored.push(control.get()), () => "a.png");
+    const canvas = node("outline-canvas");
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+    const pointer = (type, x, y) => canvas.dispatchEvent(Object.assign(new Event(type), { button: 0, pointerId: 1, clientX: x, clientY: y }));
+    await run({
+      loads, said, stored, closed, press: () => control.root.click(), click: (id) => node(id).click(),
+      dialog: node("outline"), status: () => node("outline-status").textContent,
+      settle: (ms = 2) => new Promise((resolve) => setTimeout(resolve, ms)),
+      stroke() { pointer("pointerdown", 10, 10); pointer("pointermove", 90, 10); pointer("pointermove", 90, 90); pointer("pointerup", 90, 90); },
+    });
   } finally {
-    [globalThis.document, globalThis.createImageBitmap] = saved;
+    [globalThis.document, globalThis.createImageBitmap, globalThis.Path2D] = saved;
   }
-});
+}
+
+test("cancelling while the picture loads frees the button, and what arrives late is dropped", () => withWindow(async (w) => {
+  for (let i = 0; i < 2; i++) { // cancelled twice, before anything has loaded
+    w.press();
+    assert.ok(w.dialog.open, `opening ${i + 1}`);
+    w.click("outline-cancel");
+    await w.settle(30);
+  }
+  w.press();
+  w.loads[0].resolve("first");
+  w.loads[1].reject(new Error("too late to matter"));
+  await w.settle();
+  assert.deepEqual([w.dialog.open, w.closed, w.said, w.status()], [true, ["first"], [], "Loading the picture…"]);
+  w.loads[2].resolve("third");
+  await w.settle();
+  assert.deepEqual([w.dialog.open, w.status(), w.closed], [true, "", ["first"]]);
+}));
+
+for (const [how, shut] of [["Cancel", (w) => w.click("outline-cancel")], ["Escape", (w) => w.dialog.close()]]) {
+  test(`opened again right after ${how}, before the browser says it closed, the new line is stored`, () => withWindow(async (w) => {
+    w.press();
+    shut(w);
+    w.press();
+    await w.settle(30); // the late "close" of the first opening
+    assert.ok(w.dialog.open);
+    w.loads[0].resolve("first");
+    w.loads[1].resolve("second");
+    await w.settle();
+    w.stroke();
+    w.click("outline-use");
+    w.press(); // and again, before that one's "close"
+    await w.settle(30);
+    assert.deepEqual([w.stored, w.closed, w.dialog.open], [["100,100 900,100 900,900"], ["first", "second"], true]);
+  }));
+}
