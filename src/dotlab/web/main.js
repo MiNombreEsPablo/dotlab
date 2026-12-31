@@ -20,10 +20,14 @@ import { previewFonts } from "./fontpreview.js";
 import { applyTheme, DEFAULT_THEME, previewColors, THEMES } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
+let errors = 0; // how many errors have been said
 const status = (text, isError = false) => {
+  if (isError) errors += 1;
   $("status").textContent = text;
   $("status").classList.toggle("error", isError);
 };
+
+const shownError = () => ($("status").classList.contains("error") ? errors : 0); // which one is on the page (the same words may be said twice)
 
 async function connectSeams() {
   const [engineModule, printerModule, storeModule, filesModule, presetsModule, picturesModule] = await Promise.all([
@@ -93,10 +97,10 @@ async function main() {
     $("hint").textContent = hints.join(" ");
     $("hint").hidden = hints.length === 0;
     $("empty").hidden = activeTab === "doodle" || hasContent(spec());
-  }, (error) => {
+  }, (error, before) => { // a label that draws takes an old error away, but not one that came while it was being drawn
     if (error) status(`Couldn't draw the label: ${error.message}`, true);
-    else if ($("status").classList.contains("error")) status("");
-  });
+    else if (before && before === shownError()) status("");
+  }, shownError);
 
   // a picture the user chose, dropped or pasted: the engine takes it in and hands back the path the label uses
   async function useFile(file, replace = false) {

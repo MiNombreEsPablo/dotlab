@@ -39,6 +39,25 @@ test("a run that fails still lets the waiting one through, and only the last out
   assert.equal(refresh.busy(), false);
 });
 
+test("an old error goes when the label draws; one that came during the drawing stays", async () => {
+  let shown = "old";
+  const refresh = latestOnly(tick, (_, before) => { if (before && before === shown) shown = ""; }, () => shown);
+  await refresh();
+  assert.equal(shown, "");
+  const first = refresh();
+  refresh(); // (one more run waits behind it)
+  shown = "came meanwhile";
+  await first;
+  assert.equal(shown, "came meanwhile");
+  await refresh(); // the next change takes it away
+  assert.equal(shown, "");
+  const second = refresh();
+  shown = "came meanwhile";
+  refresh(); // also when that change comes before the drawing is over
+  await second;
+  assert.equal(shown, "");
+});
+
 function history(options = {}) {
   const page = { label: { n: 0 }, said: [] };
   page.history = createHistory({ read: () => page.label, write: (label) => { page.label = label; }, say: (text) => page.said.push(text), ...options });
