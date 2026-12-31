@@ -41,6 +41,16 @@ test("no equal gaps while it lies over a layer in between", () => {
   assert.ok(snap(box(135, 40), others, 5, { x: true, y: false }).guides.every((g) => g.from === undefined));
 });
 
+test("a background under everything doesn't take the equal gaps away", () => {
+  const others = [box(20, 30, 60, 50), box(230, 30, 60, 50)];
+  const alone = snap(box(133, 40), others, 4, { x: true, y: false });
+  assert.equal(alone.guides.length, 2);
+  for (const under of [box(8, 8, 368, 208), box(-100, -80, 600, 400)]) {
+    assert.deepEqual(snap(box(133, 40), [under, ...others], 4, { x: true, y: false }), alone);
+  }
+  assert.equal(snap(box(281, 40), [box(8, 8, 368, 208), box(150, 30, 60, 50)], 4, { x: true, y: false }).x, 277); // and to the label's edge
+});
+
 test("a tilted layer snaps by what it covers", () => {
   const e = extent(box(100, 100, 40, 40, 45));
   assert.ok(Math.abs(e.x1 - e.x0 - 40 * Math.SQRT2) < 1e-9);

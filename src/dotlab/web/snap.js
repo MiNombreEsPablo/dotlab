@@ -19,10 +19,11 @@ function along(start, end, lines, sides, reach) {
       if (Math.abs(by) <= reach && (!best || Math.abs(by) < Math.abs(best.by))) best = { by, line };
     }
   }
-  // the middle of the room between the nearest things on either side (none when it lies over one of them)
+  // the middle of the room between the nearest things on either side (none when it lies partly over one
+  // of them; what it lies wholly on, such as a background picture, is not a neighbour)
   const isBefore = ([, b]) => b <= middle && b <= start + reach;
   const isAfter = ([a]) => a >= middle && a >= end - reach;
-  if (!sides.every((side) => isBefore(side) || isAfter(side))) return best;
+  if (!sides.every((side) => isBefore(side) || isAfter(side) || (side[0] <= start && side[1] >= end))) return best;
   const before = Math.max(-Infinity, ...sides.filter(isBefore).map(([, b]) => b));
   const after = Math.min(Infinity, ...sides.filter(isAfter).map(([a]) => a));
   const by = (before + after) / 2 - middle;
