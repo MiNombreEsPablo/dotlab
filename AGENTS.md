@@ -80,6 +80,25 @@ The product is a web UI (plain HTML/JS, ES modules, **no build step, no framewor
 
 The tests cover the engine; the page's own JavaScript (menus, layers, undo, pinch) is checked by using it. Run the dev server (`python src/dotlab/web/dev_server.py [port]`), open `http://localhost:<port>/?printer=test` in Chromium, do the thing the change is about, and look: a screenshot, the status line under Print (`#status`; class `error` when it is one), and the console (no errors). Print to the test printer, never to a real one unless asked (each real print uses a sticker). The page needs ~5-10 s to start Pyodide before its controls work. The label is remembered between visits (browser storage), so reloading with another `?printer=test:<state>` keeps it. Stop the server when done.
 
+## How a change reaches main
+
+1. A branch from an up-to-date `main`, one topic per PR. A fixed bug gets a test that fails without the fix.
+2. Test what the change touches, once per PR, when it is finished:
+
+   | If the PR changes... | Besides `.venv/bin/pytest` |
+   |---|---|
+   | only documentation | nothing (skip pytest too) |
+   | how something is drawn | look at a rendered label; add a case to `tests/test_web_parity.py` when it can be the same in both engines |
+   | the page | use the change in the page (above) |
+   | the printing code (`protocol.py`, `web/printer/`) | print to the test printer; say in the PR that no real printer was used |
+   | fields of a label or a layer | open a label saved with `main` |
+
+3. The PR says what was checked and what was not. Update the README when it describes what changed.
+4. **Independent review:** another agent reads the diff, without being told your opinion, and answers *ready* or *fix first*, with only problems it confirmed (file, line, how to reproduce). It changes nothing in the repository or on GitHub. Start it as soon as the PR is open, while CI runs. Check what it says before fixing, and have it look at the fix. Documentation-only PRs don't need one.
+5. Merge when the review and CI are both fine **and the person you work with asked for that merge**: neither a verdict nor a green run is permission.
+
+**A person decides:** merging, releases and tags, anything in Google Play, real prints, new dependencies, anything that sends data off the device, and any change that could lose saved labels or presets.
+
 ## Hardware facts (found by calibration — don't re-derive)
 
 - The vendor's CUPS driver (from the USB stick in the box) is analysed in `docs/vendor-driver.md`: its exact TSPL command stream, the `DENSITY 0..30` range, and the `REFERENCE`/`OFFSET`/`SET TEAR|PEEL|CUTTER` lines it sends on every job that we don't (the best lead on the continuous-paper "Label error").
