@@ -148,3 +148,12 @@ def test_mixed_latin_and_russian_share_a_baseline():
     probe = render.ImageDraw.Draw(render.Image.new("L", (1, 1)))
     placed, _, _, _ = render._layout(probe, "ABCЖЗИDEF", fs, "left", 8)
     assert len(placed) == 3 and len({baseline for _, _, _, baseline, _ in placed}) == 1
+
+
+@pytest.mark.parametrize("font", fonts.BUNDLED, ids=lambda f: f.family)
+def test_a_font_file_is_the_weight_its_name_says(font):
+    from fontTools.ttLib import TTFont
+    for filename in font.files.values():
+        with TTFont(fonts.FONT_DIR / filename) as f:
+            if "fvar" not in f:  # (a variable font holds every weight)
+                assert ("Bold" in filename) == (f["OS/2"].usWeightClass >= 700), filename

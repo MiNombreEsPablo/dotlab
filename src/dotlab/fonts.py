@@ -67,7 +67,7 @@ BUNDLED = (
     BundledFont("Caveat", HAND, {"regular": "Caveat[wght].ttf"}, ru=True, note="variable weight"),
     BundledFont("Pacifico", HAND, {"regular": "Pacifico-Regular.ttf"}, ru=True),
     BundledFont("Dancing Script", HAND, {"regular": "DancingScript[wght].ttf"}, note="variable weight"),
-    BundledFont("Amatic SC", HAND, {"regular": "AmaticSC-Regular.ttf"}, ru=True, note="thin capitals"),
+    BundledFont("Amatic SC", HAND, {"regular": "AmaticSC-Bold.ttf"}, ru=True, note="its bold only: the regular is very thin"),
     BundledFont("Bungee", DISPLAY, {"regular": "Bungee-Regular.ttf"}),
     BundledFont("Black Ops One", DISPLAY, {"regular": "BlackOpsOne-Regular.ttf"}),
     BundledFont("Monoton", DISPLAY, {"regular": "Monoton-Regular.ttf"}),
