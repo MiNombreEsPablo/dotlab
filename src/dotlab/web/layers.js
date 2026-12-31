@@ -2,7 +2,7 @@
 // stickers), one inspector for whichever is selected, and the selection box over the preview (drag to move, the corner
 // handle resizes, arrows nudge, Delete removes). The Paper (background, border, bars) is the last entry of the list and is
 // edited in the same inspector. The controls of each layer type come from api.options()["form"]["layer_fields"].
-//   createLayersWidget(options, { image(field, notify) -> control, outline(field, notify, path) -> control, choosePicture(camera), fonts(select) -> destroy,
+//   createLayersWidget(options, { image(field, notify) -> control, outline(field, stored, layer) -> control, choosePicture(camera), fonts(select) -> destroy,
 //   say(text, isError), paper() -> the label's border, border_style and bars }) ->
 //     { make(field, notify) -> control, overlay, setPaper(rows), setActive(on), usePicture(path, name, replace, size) -> bool,
 //       syncPaper() (after the label was written), keepSelection() (the next label written keeps the selected layer), paperChanged() (the border or bars changed: layers that fill the old
@@ -287,6 +287,14 @@ export function createLayersWidget(options, hooks) {
     return self;
   }
 
+  function outlineControl(field, item) { // its window can be open while a picture arrives and another layer, or new controls, take over
+    const control = hooks.outline(field, () => {
+      if (items[selected] === item && inspectorControls.controls.get(field.name) !== control) buildInspector();
+      emit();
+    }, () => (items.includes(item) ? item : null));
+    return control;
+  }
+
   let dropFonts = null; // takes the font picker's page-wide listener off before the inspector is rebuilt
   function buildInspector() {
     if (dropFonts) dropFonts();
@@ -308,7 +316,7 @@ export function createLayersWidget(options, hooks) {
     const orient = layerFields.filter((f) => f.tab === "orient");
     const group = [...mine, ...orient, ...box];
     const controls = new Map();
-    const widgets = { image: hooks.image, sticker: stickerPicker, outline: (field, notify) => hooks.outline(field, notify, () => item.path) };
+    const widgets = { image: hooks.image, sticker: stickerPicker, outline: (field) => outlineControl(field, item) };
     for (const field of group) {
       controls.set(field.name, makeControl(field, startValueOf(field, item), edited, widgets));
       if (["image", "sticker", "outline"].includes(field.kind)) controls.get(field.name).set(item[field.name]); // (widgets start empty)

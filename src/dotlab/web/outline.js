@@ -1,7 +1,8 @@
 // Shape "Drawn by hand": a window with the layer's picture, to draw round the part to keep. The line is stored in the
 // layer's `outline` as "x,y x,y ...", in thousandths of the picture (dotlab/shapes.py cuts along it).
 //   const outline = createOutlineDialog({ engine, say })
-//   outline.make(field, notify, path()) -> a control for form.js   (the dialog itself is in index.html)
+//   outline.make(field, stored(), layer()) -> a control for form.js   (the dialog itself is in index.html)
+// layer() is the layer the control belongs to, or null once it is gone; stored() is called when its outline has changed.
 
 const $ = (id) => document.getElementById(id);
 const GRID = 1000; // as shapes.GRID
@@ -180,7 +181,7 @@ export function createOutlineDialog({ engine, say }) {
     }
   }
 
-  function make(field, notify, path) {
+  function make(field, stored, layer) {
     let value = "";
     const button = Object.assign(document.createElement("button"), { type: "button", id: `f-${field.name}`, className: "gel", title: field.tip });
     const name = () => {
@@ -188,12 +189,16 @@ export function createOutlineDialog({ engine, say }) {
       button.setAttribute("aria-label", value ? "Draw the outline again" : "Draw the outline");
     };
     button.addEventListener("click", async () => {
-      if (!path()) return say("Add a picture first, then draw round the part to keep.");
-      const text = await draw(path(), value);
-      if (text === null || text === value) return;
-      value = text;
+      const path = layer() && layer().path;
+      if (!path) return say("Add a picture first, then draw round the part to keep.");
+      const text = await draw(path, value);
+      if (text === null) return;
+      const target = layer(); // (a picture that was still being added may have come in behind the window)
+      if (!target || target.path !== path) return say("The picture changed while you were drawing, so the outline wasn't used. Draw round the new one.", true);
+      if (text === value) return;
+      target.outline = value = text; // (into the layer itself: another one may be selected by now, with its own controls)
       name();
-      notify();
+      stored();
     });
     name();
     return { root: button, get: () => value, set: (v) => { value = v; name(); }, disable: (off) => { button.disabled = off; } };
