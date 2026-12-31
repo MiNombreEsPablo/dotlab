@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import fonts, imaging, layers, spec, stickers
+from . import fonts, frames, imaging, layers, spec, stickers
 
 LABELS = {  # how a choice is worded when `value.capitalize()` isn't enough
     "3d": "3D WordArt", "grid": "Graph paper", "dots": "Polka dots", "bevel": "Win95 bevel",
@@ -64,8 +64,8 @@ class Field:
     default: float | None = None  # slider: its start value when the spec's own default is None (threshold)
     suffix: str = ""  # shown after a number: "%", " dots"
     zero_label: str = ""  # number/slider: what 0 means, shown when the box is empty ("Auto (fit)", "Off")
-    show_when: tuple = ()  # (field name, (values...)): only shown while that choice has one of those values
-    enable_when: tuple = ()  # the same, but the control is only disabled otherwise
+    show_when: tuple = ()  # ((field name, (values...)), ...): only shown while one of these choices has one of its values
+    enable_when: tuple = ()  # (field name, (values...)): only enabled while that choice has one of those values
     tip: str = ""
 
     def describe(self) -> dict:
@@ -74,7 +74,7 @@ class Field:
             "choices": [list(c) for c in self.choices], "none_label": self.none_label, "toggle": self.toggle,
             "gate": self.gate, "minimum": self.minimum, "maximum": self.maximum, "step": self.step,
             "scale": self.scale, "neutral": self.neutral, "default": self.default, "suffix": self.suffix,
-            "zero_label": self.zero_label, "show_when": [self.show_when[0], list(self.show_when[1])] if self.show_when else [],
+            "zero_label": self.zero_label, "show_when": [[name, list(values)] for name, values in self.show_when],
             "enable_when": [self.enable_when[0], list(self.enable_when[1])] if self.enable_when else [], "tip": self.tip,
         }
 
@@ -109,6 +109,7 @@ FIELDS = (
 # What the inspector shows for the selected layer: `tab` is the layer type (or "box" for every layer but a sticker), `name`
 # a property of `layers.Layer`. Rules (show_when, enable_when, gate) work as in FIELDS, among the fields of one type.
 BOX = "box"
+CROPPED = (("fit", ("cover",)), ("frame", tuple(frames.CROPPING)))  # when a part of the picture is cut off: a frame's window isn't its shape
 ORIENT = "orient"  # turn and mirror: every layer type has these
 LAYER_FIELDS = (
     Field("rot", "choice", "Rotate", ORIENT, choices=(("0", "0°", ""), ("90", "90° clockwise", ""), ("180", "180°", ""), ("270", "90° anticlockwise", "")),
@@ -135,10 +136,10 @@ LAYER_FIELDS = (
           tip="Drop, paste or browse for a picture; it is fitted inside the layer's box"),
     Field("fit", "choice", "Fit", "image", choices=(("contain", "Whole picture", ""), ("cover", "Fill the box (crop)", "")),
           tip="'Fill the box' crops the picture to the box; text above it gets a white halo to stay readable"),
-    Field("crop_x", "slider", "Crop across", "image", minimum=0, maximum=100, show_when=("fit", ("cover",)),
-          tip="Which part of the picture fills the box: 0 keeps its left edge, 100 its right edge"),
-    Field("crop_y", "slider", "Crop down", "image", minimum=0, maximum=100, show_when=("fit", ("cover",)),
-          tip="Which part of the picture fills the box: 0 keeps its top, 100 its bottom"),
+    Field("crop_x", "slider", "Crop across", "image", minimum=0, maximum=100, show_when=CROPPED,
+          tip="Which part of the picture shows: 0 keeps its left edge, 100 its right edge"),
+    Field("crop_y", "slider", "Crop down", "image", minimum=0, maximum=100, show_when=CROPPED,
+          tip="Which part of the picture shows: 0 keeps its top, 100 its bottom"),
     Field("shape", "choice", "Shape", "image", choices=_choices(spec.SHAPES),
           tip="Cuts the picture to a shape; the paper and the layers below show around it"),
     Field("frame", "choice", "Frame", "image", choices=_choices(spec.FRAMES),
@@ -149,7 +150,7 @@ LAYER_FIELDS = (
               "the first Macs. Pattern (ordered Bayer, 4×4 or 8×8) gives the regular crosshatch of 90s\n"
               "handheld cameras. Line art uses no dots: each pixel is black or white, set by Cutoff."),
     Field("threshold", "slider", "Cutoff", "image", minimum=0, maximum=255, default=160,
-          show_when=("dither", ("threshold",)), tip="Pixels lighter than this print white, darker print black"),
+          show_when=(("dither", ("threshold",)),), tip="Pixels lighter than this print white, darker print black"),
     Field("brightness", "slider", "Brightness", "image", minimum=-100, maximum=100,
           tip="Drag, type a number, or double-click the slider to reset it"),
     Field("contrast", "slider", "Contrast", "image", minimum=-100, maximum=100,

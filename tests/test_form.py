@@ -19,7 +19,7 @@ def _check_rules_and_ranges(group, defaults, owner):
             assert field.minimum <= (field.default if default is None else default) <= field.maximum, field.name
             if field.scale == "log":
                 assert field.minimum < field.neutral < field.maximum
-        for rule in (field.show_when, field.enable_when):
+        for rule in (*field.show_when, field.enable_when):
             if rule:  # the field a rule watches exists, is a choice, and the values are among its choices
                 watched = next(f for f in group if f.name == rule[0] and f.tab == field.tab)
                 assert watched.kind == "choice" and set(rule[1]) <= {c[0] for c in watched.choices}, field.name

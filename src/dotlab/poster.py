@@ -71,7 +71,7 @@ def _draw(label: LabelSpec, content: str, fit: str, width: int, height: int) -> 
         pictures = [p for p in layers.parse(migrate(label).layers) if p.t == "image" and p.path and not p.hidden]
         if not pictures:
             raise ValueError("There is no picture on the label.")
-        return render_picture(replace(pictures[-1], fit=fit), width, height)
+        return render_picture(pictures[-1], width, height, fit)
     large = render_large(label, (max if fit == "cover" else min)(width / W, height / SH))
     sheet = Image.new("L", (width, height), 255)
     sheet.paste(large, ((width - large.width) // 2, (height - large.height) // 2))

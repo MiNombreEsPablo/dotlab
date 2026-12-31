@@ -16,6 +16,7 @@ from PIL import Image, ImageChops
 from .shapes import fill, rounded_box
 
 SMALLEST = 40  # the shortest side a frame still makes sense on, in dots; a smaller picture goes without
+THINNEST = 12  # on a poster of only the picture it can get smaller than on the label: under this there is nothing to draw
 
 
 class Art(NamedTuple):
@@ -32,11 +33,14 @@ _WINDOWS = {
     "vhs": (0, 0, 0, 0),
 }
 
+CROPPING = tuple(name for name, shares in _WINDOWS.items() if any(shares))  # the picture is cut to their window
 
-def window(name: str, size: tuple[int, int]) -> tuple[int, int, int, int] | None:
-    """Where the picture goes in a frame of `size` dots: (x, y, width, height). None for no frame."""
+
+def window(name: str, size: tuple[int, int], on_label: tuple[int, int] | None = None) -> tuple[int, int, int, int] | None:
+    """Where the picture goes in a frame of `size` dots: (x, y, width, height). None for no frame.
+    `on_label`: on a poster, the size the picture has on the label: one too small for a frame there has none here either."""
     side = min(size)
-    if name not in _WINDOWS or side < SMALLEST:
+    if name not in _WINDOWS or min(on_label or size) < SMALLEST or side < THINNEST:
         return None
     left, top, right, bottom = (round(share * side) for share in _WINDOWS[name])
     return left, top, size[0] - left - right, size[1] - top - bottom
@@ -48,8 +52,9 @@ def window(name: str, size: tuple[int, int]) -> tuple[int, int, int, int] | None
 class _Sheet:
     """The frame being drawn: `box` and `shape` put black (0) or white (255) on it, over the picture."""
 
-    def __init__(self, size: tuple[int, int]):
+    def __init__(self, size: tuple[int, int], on_label: tuple[int, int]):
         self.size = size
+        self.on_label = on_label  # (another size only on a poster)
         self.unit = min(size)
         self.ink, self.cover = Image.new("L", size, 255), Image.new("L", size, 0)
 
@@ -160,7 +165,10 @@ def _draw_vhs(s: _Sheet, at) -> None:
     scale, margin = max(1, round(u / 95)), round(0.05 * u)
     _write(s, "PLAY >", margin, margin, scale)
     counter = "SP 0:12:07"
-    if (6 * len(counter) + 1) * scale + 2 * margin <= w:
+    def fits(size: tuple[int, int]) -> bool:
+        side = min(size)
+        return (6 * len(counter) + 1) * max(1, round(side / 95)) + 2 * round(0.05 * side) <= size[0]
+    if fits(s.on_label) and fits(s.size):
         _write(s, counter, w - margin, h - margin - 9 * scale, scale, right=True)
 
 
@@ -168,9 +176,9 @@ _DRAWN = {"instant": _draw_instant, "film": _draw_film, "tv": _draw_tv, "vhs": _
 
 
 @functools.lru_cache(maxsize=16)
-def draw(name: str, size: tuple[int, int]) -> Art:
+def draw(name: str, size: tuple[int, int], on_label: tuple[int, int] | None = None) -> Art:
     """The frame `name` at `size` dots (only for a size `window` accepts). The images are shared: never modify them."""
-    sheet, at = _Sheet(size), window(name, size)
+    sheet, at = _Sheet(size, on_label or size), window(name, size, on_label)
     _DRAWN[name](sheet, at)
     solid = None
     if name == "tv":  # what is round the cabinet and its aerial is see-through
