@@ -43,12 +43,12 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
 ## Features
 
 - **Live 1-bit preview** that is the same bitmap that gets printed (what you see is what you stick).
-- **Text:** 29 bundled open-licence fonts in six groups (Cyber, Pixel, Early web, Display, Gothic, Clean), bold/italic, size,
+- **Text:** 33 bundled open-licence fonts in seven groups (Cyber, Pixel, Early web, Handwriting, Display, Gothic, Clean), bold/italic, size,
   left/centre/right and top/middle/bottom alignment. Latin-only fonts borrow kana and kanji from Zen Kaku Gothic New;
   DotGothic16, Yusei Magic, Dela Gothic One and Stick have their own Japanese. For Russian, a font without Cyrillic
   borrows it from a font of its own style: Russo One for the cyber fonts, Press Start 2P for the pixel ones, hand-drawn
-  Neucha for the early-web ones, Dela Gothic One for the display ones and Old-Slavonic-style Ruslan Display for the
-  gothic ones; those, Stick, DotGothic16 and DejaVu have their own.
+  Neucha for the early-web ones, Caveat for the handwriting ones, Dela Gothic One for the display ones and Old-Slavonic-style Ruslan Display for the
+  gothic ones; those, Pacifico, Amatic SC, Stick, DotGothic16 and DejaVu have their own.
 - **Effects:** dithered shadow, outline, 3D WordArt, glitch, neon glow, scanline text.
 - **Backgrounds:** checker, dots, stripes, dithered gradient, stars, graph paper, scanlines, circuit board, hex grid,
   synthwave sun, vaporwave checkerboard floor, matrix rain, halftone, bricks, waves, zigzag, diamonds, rings, crosshatch, TV static. **Borders:** solid, double, dotted, checker, Win95 bevel, marquee lights,
