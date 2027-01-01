@@ -20,7 +20,20 @@ from fontTools.ttLib.tables._c_m_a_p import cmap_format_12
 PACKAGE = Path(__file__).resolve().parent.parent / "src" / "dotlab"
 PRIVATE = 0xF0000  # where the combined drawings go
 TONES = range(0x1F3FB, 0x1F400)
+JOINER = 0x200D
 NOT_EMOJI = {0xA9, 0xAE, 0x200D, 0x20E3, 0xFE0E, 0xFE0F}  # (c) and (r) are every font's own; the rest only join or mark others
+
+
+def as_typed(codes: list[int]) -> tuple[int, ...]:
+    """A ligature's characters as `emoji.split` looks them up: without skin tones, and with every joiner (the font leaves
+    some out, as in runner + woman + joiner + arrow, because another of its rules has taken them by then)."""
+    codes = [c for c in codes if c not in TONES]
+    typed = codes[:1]
+    for code in codes[1:]:
+        if JOINER in codes and JOINER not in (code, typed[-1]):
+            typed.append(JOINER)
+        typed.append(code)
+    return tuple(typed)
 
 
 def main(source: str) -> None:
@@ -30,15 +43,17 @@ def main(source: str) -> None:
     for code, glyph in sorted(cmap.items()):
         char_of.setdefault(glyph, code)
     alone = {c: g for c, g in cmap.items() if c > 0x7F and c not in NOT_EMOJI and not 0xE0000 <= c <= 0xE007F}
-    combined = {}
+    combined, toned = {}, {}
     for lookup in font["GSUB"].table.LookupList.Lookup:
         for table in lookup.SubTable:
             table = getattr(table, "ExtSubTable", table)
             for first, ligatures in getattr(table, "ligatures", {}).items():
                 for ligature in ligatures:
-                    codes = tuple(char_of[g] for g in [first, *ligature.Component])
-                    if not any(c in TONES for c in codes) and ligature.LigGlyph != "unknownFlag":
-                        combined.setdefault(codes, ligature.LigGlyph)
+                    codes = [char_of[g] for g in [first, *ligature.Component]]
+                    typed = as_typed(codes)
+                    if len(typed) > 1 and ligature.LigGlyph != "unknownFlag":
+                        (toned if any(c in TONES for c in codes) else combined).setdefault(typed, ligature.LigGlyph)
+    combined = {**toned, **combined}  # (some, such as two hands shaking, the font only has with tones)
 
     own = {}  # drawing -> the character that stands for it
     for codes, glyph in sorted(combined.items()):

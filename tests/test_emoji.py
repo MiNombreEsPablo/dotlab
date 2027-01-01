@@ -37,6 +37,16 @@ def test_a_combination_is_one_drawing_of_its_own(text):
     assert ord(one(text)) >= 0xF0000
 
 
+@pytest.mark.parametrize("text", ["🫱🏻\u200d🫲🏿", "🧑🏻\u200d❤\ufe0f\u200d🧑🏿", "👩🏻\u200d🤝\u200d👨🏿"])
+def test_two_people_with_a_tone_each_are_still_one_drawing(text):
+    one(text)
+
+
+def test_people_facing_right_are_one_drawing():
+    right = one("🏃\u200d➡\ufe0f")
+    assert one("🏃\u200d♀\ufe0f\u200d➡\ufe0f") == one("🏃🏽\u200d♂\ufe0f\u200d➡\ufe0f") == right
+
+
 def test_a_combination_without_a_drawing_shows_its_parts():
     assert [ch for ch, _ in emoji.split("🐙\u200d🚀")] == ["🐙", "🚀"]
 
