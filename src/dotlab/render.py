@@ -12,7 +12,7 @@ import qrcode
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, UnidentifiedImageError
 
-from . import doodle, layers, stickers
+from . import doodle, emoji, layers, stickers
 from . import fonts as bundled_fonts
 from . import imaging
 from .spec import (
@@ -143,7 +143,8 @@ def covers(path: str, ch: str) -> bool:
 
 class _FontSet:
     """A primary font plus fallbacks for the glyphs it lacks (Pillow has no per-glyph fallback): Cyrillic from a font of
-    the primary's own style (`fonts.CYRILLIC_FALLBACK`), everything else (Japanese first of all) from FALLBACK_JA."""
+    the primary's own style (`fonts.CYRILLIC_FALLBACK`), emoji from the emoji font, everything else (Japanese first of
+    all) from FALLBACK_JA."""
 
     def __init__(self, path: str, size: int, bold: bool) -> None:
         self.path, self.size, self.bold = path, size, bold
@@ -152,18 +153,25 @@ class _FontSet:
         self._cyrillic_path = bundled_fonts.cyrillic_fallback(path, bold)
         self._loaded: dict[str, ImageFont.FreeTypeFont] = {}
 
-    def _load(self, path: str) -> ImageFont.FreeTypeFont:
+    def _load(self, path: str, scale: float = 1) -> ImageFont.FreeTypeFont:
         if path not in self._loaded:
-            self._loaded[path] = _font(path, self.size, self.bold)
+            self._loaded[path] = _font(path, max(1, round(self.size * scale)), self.bold)
         return self._loaded[path]
 
+    def emoji(self) -> ImageFont.FreeTypeFont:
+        return self._load(emoji.FONT_PATH, emoji.SCALE)
+
     def pick(self, ch: str) -> ImageFont.FreeTypeFont:
+        if emoji.is_always_emoji(ch):
+            return self.emoji()
         if self._cyrillic_path and bundled_fonts.is_cyrillic(ch) and covers(self._cyrillic_path, ch):
             return self._load(self._cyrillic_path)  # (before the primary's own: a font with part of it borrows all)
         if ch.isspace() or covers(self.path, ch):
             return self.primary
         if covers(self._fallback_path, ch):
             return self._load(self._fallback_path)
+        if emoji.is_emoji(ch):
+            return self.emoji()
         return self.primary  # nothing has it: let the primary draw its own missing-glyph box
 
 
@@ -186,8 +194,8 @@ def _dots(w: int, h: int) -> Image.Image:
 def _runs(fs: _FontSet, line: str) -> list[list]:
     """Split a line into [text, font] runs so each glyph is drawn by a font that has it."""
     runs: list[list] = []
-    for ch in line:
-        font = fs.pick(ch)
+    for ch, as_emoji in emoji.split(line):
+        font = fs.emoji() if as_emoji else fs.pick(ch)
         if runs and runs[-1][1] is font:
             runs[-1][0] += ch
         else:

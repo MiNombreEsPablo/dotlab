@@ -22,7 +22,7 @@ PACKAGE = WEB.parent  # src/dotlab: the web UI lives inside the package, so ever
 FONTS = PACKAGE / "fonts"
 
 # api and what it imports, no more: the browser must not need USB or anything else
-ENGINE_MODULES = ["__init__.py", "spec.py", "render.py", "imaging.py", "shapes.py", "frames.py", "doodle.py", "stickers.py", "layers.py", "sticker_tiles.py", "fonts.py",
+ENGINE_MODULES = ["__init__.py", "spec.py", "render.py", "imaging.py", "shapes.py", "frames.py", "doodle.py", "stickers.py", "layers.py", "sticker_tiles.py", "fonts.py", "emoji.py", "emoji_table.py",
                   "protocol.py", "bluetooth.py", "form.py", "composition.py", "presets.py", "poster.py", "templates.py", "about.py", "api.py"]
 ASSETS = PACKAGE / "assets"
 SITE_ASSETS = ["icon-mark.svg", "favicon-16.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]  # what the page uses (the banner's mark, the favicon, the install icons)
