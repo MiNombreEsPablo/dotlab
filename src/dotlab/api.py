@@ -13,7 +13,7 @@ import json
 from dataclasses import asdict, replace
 from pathlib import Path, PurePath
 
-from . import __version__, about, bluetooth, composition, doodle, fonts, form, imaging, layers, poster as posters, presets, render, spec, stickers, templates
+from . import __version__, about, bluetooth, composition, doodle, emoji, fonts, form, imaging, layers, poster as posters, presets, render, spec, stickers, templates
 from .protocol import STATUS_QUERY, status_problems, tspl  # noqa: F401
 
 
@@ -126,7 +126,7 @@ def hints(raw: str | bytes | dict) -> list[str]:
 def fonts_needed(raw: str | bytes | dict) -> list[str]:
     """Names of the font files (in the bundled `fonts/` folder) that rendering this label can open, so a client that
     loads fonts on demand knows what to fetch first: the chosen font, the Japanese fallback, the last resort and any font a background draws with,
-    plus, for text with Russian in it, the font of the same style its letters come from."""
+    plus, for text with Russian in it, the font of the same style its letters come from, and for text with emoji, theirs."""
     label = label_from_json(raw)
     texts = [(label.font, label.bold, label.italic, label.text)] if not label.layers else []
     texts += [(l.font, l.bold, l.italic, l.text) for l in layers.parse(label.layers) if l.t == "text"]
@@ -136,6 +136,8 @@ def fonts_needed(raw: str | bytes | dict) -> list[str]:
         if any(fonts.is_cyrillic(ch) for ch in text):
             borrowed = fonts.cyrillic_fallback(render.font_path(font, bold, italic)[0], bold)
             wanted += [borrowed] if borrowed else []
+        if emoji.in_text(text):
+            wanted.append(emoji.FONT_PATH)
     wanted += [fonts.FALLBACK_JA.pick(bold, False)[0] for bold in dict.fromkeys(bold for _, bold, _ in families)]
     wanted += render.FALLBACK_FONT_PATHS
     if label.background in render.BACKGROUND_FONTS:  # a pattern made of text, such as the matrix rain

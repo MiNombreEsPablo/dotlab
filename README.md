@@ -44,7 +44,7 @@ seconds (fonts load as you use them), and nothing you make leaves your device. A
 
 - **Live 1-bit preview** that is the same bitmap that gets printed (what you see is what you stick).
 - **Text:** 34 bundled open-licence fonts in seven groups (Cyber, Pixel, Early web, Handwriting, Display, Gothic, Clean), bold/italic, size,
-  left/centre/right and top/middle/bottom alignment. Latin-only fonts borrow kana and kanji from Zen Kaku Gothic New;
+  left/centre/right and top/middle/bottom alignment. Emoji work in every font, drawn in one colour. Latin-only fonts borrow kana and kanji from Zen Kaku Gothic New;
   DotGothic16, Yusei Magic, Dela Gothic One and Stick have their own Japanese. For Russian, a font without Cyrillic
   borrows it from a font of its own style: Russo One for the cyber fonts, Press Start 2P for the pixel ones, hand-drawn
   Neucha for the early-web ones, Caveat for the handwriting ones, Dela Gothic One for the display ones and Old-Slavonic-style Ruslan Display for the

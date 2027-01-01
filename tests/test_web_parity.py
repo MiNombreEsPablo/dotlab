@@ -35,6 +35,7 @@ pytestmark = pytest.mark.skipif(not PYODIDE, reason="set DOTLAB_PARITY_PYODIDE t
 def _cases() -> dict:
     cases = {"default": {"text": "Hello"}, "qr": {"qr": "https://example.com/x"}, "qr+text+bars": {"qr": "hi", "text": "scan me", "bars": True}}
     cases["multi italic"] = {"text": "line one\nline two\nthree", "italic": True, "bold": False, "size": 40, "align": "left", "valign": "top"}
+    cases["emoji"] = {"text": "Hi 🎉 ❤\ufe0f 👍🏽\n👨\u200d👩\u200d👧 🇨🇱 1\ufe0f⃣"}
     for effect in spec.EFFECTS:
         cases[f"effect {effect}"] = {"text": "Glitch 99", "effect": effect}
     for style in spec.BORDER_STYLES:

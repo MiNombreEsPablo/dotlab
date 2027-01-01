@@ -105,6 +105,7 @@ def test_fonts_needed_covers_every_font_a_render_opens(monkeypatch):
     cases += [{"text": "Box", "border": True, "border_style": s} for s in core.BORDER_STYLES]
     cases += [{"text": "Hello 日本語", "font": f.family, "bold": bold, "italic": italic}
               for f in fonts.BUNDLED for bold in (False, True) for italic in (False, True)]
+    cases += [{"text": "Hi 🎉 ❤\ufe0f", "font": f.family, "bold": bold} for f in fonts.BUNDLED for bold in (False, True)]
     for raw in cases:
         opened.clear()
         api.preview_pixels(raw)
